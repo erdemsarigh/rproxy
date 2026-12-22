@@ -1,0 +1,23 @@
+[Unit]
+Description=RProxy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=rproxy
+Environment=RPROXY_HOME=/var/lib/rproxy
+ExecStart=/usr/bin/env node /opt/rproxy/bin/rproxy.js serve
+Restart=on-failure
+RestartSec=5
+# 80 ve 443'ü root olmadan açabilmek için (standalone biçimi)
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+StateDirectory=rproxy
+StateDirectoryMode=0700
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

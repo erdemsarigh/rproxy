@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RProxy</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main id="login" class="login" hidden>
+    <form id="login-form">
+      <img src="/icon.svg" alt="" width="40" height="40">
+      <h1>RProxy</h1>
+      <label>Yönetim parolası
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <p class="error" role="alert" hidden></p>
+      <button class="primary">Giriş yap</button>
+    </form>
+  </main>
+
+  <div id="app" hidden>
+    <header class="top">
+      <img src="/icon.svg" alt="" width="28" height="28">
+      <h1 id="domain"></h1>
+      <dl id="system" class="system"></dl>
+      <button id="logout" class="quiet">Çıkış</button>
+    </header>
+
+    <main>
+      <p id="notice" class="notice" role="alert" hidden></p>
+
+      <form id="publish" class="publish" autocomplete="off">
+        <label class="grow">Hedef
+          <input name="target" placeholder="192.168.1.20:3000" required spellcheck="false" autocapitalize="none">
+        </label>
+        <label class="grow">Subdomain
+          <span class="affix"><input name="subdomain" placeholder="rastgele" spellcheck="false" autocapitalize="none"><span id="suffix"></span></span>
+        </label>
+        <label>Parola
+          <input name="password" type="password" placeholder="yok" autocomplete="new-password">
+        </label>
+        <label>Süre
+          <select name="expiresIn">
+            <option value="">Süresiz</option><option value="1h">1 saat</option><option value="8h">8 saat</option>
+            <option value="1d">1 gün</option><option value="7d">7 gün</option>
+          </select>
+        </label>
+        <button class="primary">Yayınla</button>
+        <p class="error" role="alert" hidden></p>
+      </form>
+
+      <section aria-labelledby="routes-title">
+        <h2 id="routes-title">Yayınlar</h2>
+        <ul id="routes" class="routes"></ul>
+        <p id="empty" class="empty" hidden>Henüz yayın yok. Yukarıya uygulamanın IP adresini ve portunu yazın, subdomain hemen açılır.</p>
+      </section>
+
+      <section aria-labelledby="logs-title">
+        <h2 id="logs-title">Son istekler</h2>
+        <div class="scroll"><table id="logs"><thead><tr><th>Saat</th><th>Durum</th><th>İstek</th><th class="num">Süre</th><th>İstemci</th></tr></thead><tbody></tbody></table></div>
+        <p id="no-logs" class="empty" hidden>İstekler geldikçe burada görünür.</p>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="edit-form" autocomplete="off">
+      <h2 id="editor-title">Yayını düzenle</h2>
+      <label>Hedef <input name="target" required spellcheck="false"></label>
+      <label>Subdomain <input name="subdomain" required spellcheck="false"></label>
+      <label>Açıklama <input name="description" maxlength="200"></label>
+      <fieldset>
+        <legend>Erişim</legend>
+        <label class="check"><input type="checkbox" name="protected"> Parola iste</label>
+        <div id="auth-fields" class="pair">
+          <label>Kullanıcı adı <input name="username" autocomplete="off"></label>
+          <label>Parola <input name="password" type="password" autocomplete="new-password"></label>
+        </div>
+        <label>Süre
+          <select name="expiresIn">
+            <option value="keep"></option><option value="">Süresiz</option><option value="1h">Şu andan itibaren 1 saat</option>
+            <option value="8h">Şu andan itibaren 8 saat</option><option value="1d">Şu andan itibaren 1 gün</option><option value="7d">Şu andan itibaren 7 gün</option>
+          </select>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>Uyumluluk</legend>
+        <label class="check"><input type="checkbox" name="rewriteHost"> <span>Host başlığını hedef adresle değiştir
+          <small>Vite gibi araçlar "host is not allowed" hatası verirse açın.</small></span></label>
+        <label class="check"><input type="checkbox" name="insecureTls"> <span>Hedefin HTTPS sertifikasını doğrulama
+          <small>Kendi imzalı sertifika kullanan cihazlar için.</small></span></label>
+      </fieldset>
+      <p class="error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="button" id="delete" class="danger">Yayını sil</button>
+        <button type="button" id="cancel">Vazgeç</button>
+        <button class="primary">Kaydet</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

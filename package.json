@@ -1,0 +1,14 @@
+{
+  "name": "rproxy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Yerel ağdaki IP:port adreslerini HTTPS subdomain olarak internete açan reverse proxy",
+  "type": "module",
+  "bin": { "rproxy": "bin/rproxy.js" },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node bin/rproxy.js serve",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": { "acme-client": "^5.4.0" }
+}
