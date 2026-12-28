@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>RProxy: yerel portunuzu internete açın</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Bilgisayarınızda çalışan uygulamayı tek komutla HTTPS adresinden yayınlayın. RProxy açık kaynaktır; rproxy.app üzerinden kullanın veya kendi sunucunuza kurun.">
+<meta name="theme-color" content="#0f5c63">
+<link rel="canonical" href="https://rproxy.app/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rproxy.app/">
+<meta property="og:title" content="RProxy: yerel portunuzu internete açın">
+<meta property="og:description" content="Bilgisayarınızda çalışan uygulamayı tek komutla HTTPS adresinden yayınlayın. Açık kaynak.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <a class="logo" href="#ust"><img src="icon.svg" alt="" width="32" height="32">RProxy</a>
+  <nav>
+    <a href="#yollar">Nasıl çalışır</a>
+    <a href="#kurulum">Kurulum</a>
+    <a class="star" href="https://github.com/erdemsarigh/rproxy">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 .8l2.2 4.6 5 .7-3.6 3.5.9 5L8 12.2l-4.5 2.4.9-5L.8 6.1l5-.7z"/></svg>
+      GitHub <b data-stars hidden></b>
+    </a>
+  </nav>
+</header>
+
+<main id="ust">
+<section class="hero">
+  <div class="intro">
+    <h1>Yerel portunuzu internete açın</h1>
+    <p>Bilgisayarınızda çalışan uygulama tek komutla bir HTTPS adresi alır. Modeme, DNS’e veya sunucuya dokunmazsınız.</p>
+  </div>
+
+  <form id="komut-formu" class="builder">
+    <div class="fields">
+      <label>Port <input id="port" inputmode="numeric" value="3000" maxlength="5" autocomplete="off"></label>
+      <label>Kullanıcı adı <input id="kullanici" placeholder="isteğe bağlı" autocomplete="off" spellcheck="false"></label>
+      <label>Parola <input id="parola" placeholder="isteğe bağlı" autocomplete="off" spellcheck="false"></label>
+      <label>Ad (ücretli üyelik) <input id="ad" placeholder="rastgele" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+    </div>
+    <div class="command">
+      <code id="komut">npx rproxy-app 3000</code>
+      <button type="submit">Kopyala</button>
+    </div>
+    <p id="not" role="status">Node.js 22 veya üstü yeterli, hesap gerekmez.</p>
+  </form>
+
+  <div class="cables" aria-hidden="true">
+    <ul><li><span>localhost:</span>5173</li><li class="on"><span>localhost:</span><b id="kablo-port">3000</b></li><li><span>localhost:</span>8080</li></ul>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+      <g class="shade"><path d="M0 16.7C26 16.7 24 44 50 44S74 16.7 100 16.7"/><path d="M0 50H100"/><path d="M0 83.3C26 83.3 24 56 50 56S74 83.3 100 83.3"/></g>
+      <path class="cable" d="M0 16.7C26 16.7 24 44 50 44S74 16.7 100 16.7"/>
+      <path class="cable" d="M0 83.3C26 83.3 24 56 50 56S74 83.3 100 83.3"/>
+      <path class="cable live" d="M0 50H100"/>
+    </svg>
+    <strong>443</strong>
+    <ul><li>p4t8w1zc6n<span>.rproxy.app</span></li><li class="on"><b id="kablo-ad">k7m2x9qahd</b><span>.rproxy.app</span></li><li>h3v9b5rj2y<span>.rproxy.app</span></li></ul>
+  </div>
+</section>
+
+<section id="yollar" class="ways">
+  <div class="hosted">
+    <h2>rproxy.app üzerinden</h2>
+    <p>Kurulum ve hesap gerekmez. Komutu çalıştırın, size verilen adresi paylaşın. Komutu durdurduğunuzda adres kapanır.</p>
+    <dl>
+      <div><dt>Adres</dt><dd>Boşta olan rastgele bir ad verilir. Komutu her başlattığınızda değişir.</dd></div>
+      <div><dt>Kendi adınız</dt><dd>Adı seçmek ücretli üyelere özeldir: <code>adiniz.rproxy.app</code></dd></div>
+      <div><dt>Erişim</dt><dd>Kullanıcı adı ve parola isteğe bağlı. Vermezseniz adresi bilen herkes açabilir.</dd></div>
+    </dl>
+    <a class="button" href="#ust">Komutu hazırla</a>
+  </div>
+  <div class="own">
+    <h2>Kendi sunucunuzda</h2>
+    <p>Aynı proje, sizin alan adınız. Ağınızdaki her <code>IP:port</code> bir subdomain olur; adları siz seçersiniz.</p>
+    <dl>
+      <div><dt>Adres</dt><dd><code>demo.dev.example.com</code> gibi, istediğiniz kadar.</dd></div>
+      <div><dt>Yönetim</dt><dd>Web arayüzü ve komut satırı.</dd></div>
+      <div><dt>Gerekenler</dt><dd>Statik IP, alan adı ve Node.js 22 çalıştıran bir makine.</dd></div>
+    </dl>
+    <a class="button" href="#kurulum">Kurulum adımları</a>
+  </div>
+</section>
+
+<section class="panel">
+  <div>
+    <h2>Bütün yayınlarınız tek ekranda</h2>
+    <p>Kendi kurulumunuzun arayüzü: hedefi yazın, yayınlayın. Kapattığınız yayının ayarları kalır.</p>
+  </div>
+  <img src="arayuz.png" width="2160" height="822" alt="RProxy arayüzü: hedef, subdomain, parola ve süre alanları; altında açık üç yayın.">
+  <ul>
+    <li><b>Süreli yayın</b>Müşteriye gösterdiğiniz adres 8 saat sonra kendiliğinden kapanır.</li>
+    <li><b>Canlı durum</b>Uygulama yanıt vermiyorsa listede görürsünüz.</li>
+    <li><b>WebSocket</b>Vite gibi araçların anında yenilemesi dışarıdan da çalışır.</li>
+    <li><b>Son istekler</b>Kim, neyi, ne zaman istedi ve ne kadar sürdü.</li>
+  </ul>
+</section>
+
+<section id="kurulum" class="setup">
+  <h2>Kendi sunucunuza kurun</h2>
+  <ol>
+    <li><h3>DNS</h3><p>Alan adınıza statik IP’nizi gösteren tek bir wildcard A kaydı ekleyin: <code>*.dev</code></p></li>
+    <li><h3>Modem</h3><p>80 ve 443 portlarını sunucuya yönlendirin. Yönetim portu 7080’i yönlendirmeyin.</p></li>
+    <li><h3>RProxy</h3>
+<pre tabindex="0"><code>git clone https://github.com/erdemsarigh/rproxy
+cd rproxy
+npm ci --omit=dev
+node bin/rproxy.js init
+node bin/rproxy.js serve</code></pre></li>
+    <li><h3>İlk yayın</h3>
+<pre tabindex="0"><code>node bin/rproxy.js expose 192.168.1.20:3000 --name demo</code></pre></li>
+  </ol>
+  <p>443’ü zaten Caddy kullanıyorsa RProxy onun arkasında çalışır, mevcut siteleriniz açık kalır. Kullanmıyorsa RProxy 443’ü kendisi dinler ve sertifikayı Cloudflare DNS ile alır. <a href="https://github.com/erdemsarigh/rproxy#readme">Ayrıntılar README’de</a>.</p>
+</section>
+
+<section class="source">
+  <h2>Kodun tamamı GitHub’da</h2>
+  <p>Okuyun, hata bildirin, katkı verin. İşinize yararsa bir yıldız bırakın.</p>
+  <a class="button" href="https://github.com/erdemsarigh/rproxy">GitHub’da aç <span data-stars hidden></span></a>
+</section>
+</main>
+
+<footer>
+  <span>RProxy</span>
+  <a href="https://github.com/erdemsarigh/rproxy">Kaynak kod</a>
+  <a href="https://github.com/erdemsarigh/rproxy/issues">Hata bildir</a>
+</footer>
+
+<script src="site.js"></script>
+</body>
+</html>
