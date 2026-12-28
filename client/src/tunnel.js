@@ -116,12 +116,17 @@ export class Tunnel extends EventEmitter {
       if (session.destroyed || !session.ping(() => clearTimeout(timeout))) clearTimeout(timeout);
     }, PING_EVERY_MS);
     session.on('error', () => {});
-    session.on('goaway', (_code, _lastStream, data) => {
-      if (data?.length) endReason = Buffer.from(data).toString();
-      // Sunucu açık akışları beklemeden kapatıyor.
-      kill();
+    // Sunucu gidiyorsa açık akışları bekleme.
+    session.on('goaway', kill);
+    session.on('stream', (stream, headers) => {
+      if (headers[':method'] === 'CONNECT') return this.#visitor(stream);
+      stream.on('error', () => {});
+      if (headers[':path'] !== '/closed') return stream.close();
+      // Sunucu tüneli bilerek kapatıyor; yeniden bağlanma.
+      endReason = headers['x-rproxy-reason'] ?? 'closed';
+      stream.on('close', kill);
+      stream.respond({ ':status': 200 }, { endStream: true });
     });
-    session.on('stream', (stream, headers) => this.#visitor(stream, headers));
     session.on('close', () => {
       clearInterval(ping);
       socket.destroy();
@@ -146,9 +151,8 @@ export class Tunnel extends EventEmitter {
   }
 
   /** Akışta ne istendiğine bakılmaz: hedef her zaman bu tarafta seçilen adrestir. */
-  #visitor(stream, headers) {
+  #visitor(stream) {
     stream.on('error', () => {});
-    if (headers[':method'] !== 'CONNECT') return stream.close();
     this.emit('connection');
     const { host, port, protocol } = this.target;
     const secure = protocol === 'https';

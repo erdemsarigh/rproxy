@@ -45,6 +45,10 @@ tunnel.close();
 
 ## Your own server
 
-The server is open source: [github.com/erdemsarigh/rproxy](https://github.com/erdemsarigh/rproxy). Point the client at it with `RPROXY_SERVER=https://tunnel.example.com`.
+The server is open source: [github.com/erdemsarigh/rproxy-rust](https://github.com/erdemsarigh/rproxy-rust). Point the client at it with `RPROXY_SERVER=https://tunnel.example.com`.
 
 Requires Node.js 22 or later.
+
+## License
+
+MIT

@@ -15,6 +15,8 @@ import { parseSubdomain } from './validate.js';
  *  2. Sunucu 101 ve yine x-rproxy-tunnel başlığında { url, subdomain, resume } döner; reddederse JSON { code, error }.
  *  3. Aynı soket üzerinde HTTP/2 başlar ama roller terstir: bağlantı açan taraf sunucudur. Her ziyaretçi
  *     bağlantısı bir CONNECT akışıdır; istemci onu yerel porta bağlar.
+ *  4. Sunucu tüneli bilerek kapatırken önce "POST /closed" ile nedenini (x-rproxy-reason) bildirir; istemci o
+ *     zaman yeniden bağlanmaz.
  *
  * Hedefi yalnızca istemci bilir. Sunucu istemciden başka bir adrese bağlanmasını isteyemez.
  */
@@ -90,8 +92,9 @@ export class Tunnels {
     const tunnel = this.active.get(subdomain);
     if (!tunnel) return null;
     this.active.delete(subdomain);
-    tunnel.session.goaway(http2.constants.NGHTTP2_NO_ERROR, 0, Buffer.from(reason));
-    setTimeout(() => tunnel.kill(), 500).unref();
+    const notice = tunnel.session.request({ ':method': 'POST', ':path': '/closed', 'x-rproxy-reason': reason }, { endStream: true });
+    notice.on('error', () => {}).on('close', tunnel.kill).resume();
+    setTimeout(tunnel.kill, 1_000).unref();
     this.onClose?.(tunnel.route);
     return tunnel;
   }
