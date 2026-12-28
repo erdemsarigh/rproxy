@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RProxy: put your local port on the internet</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Give the app running on your computer a public HTTPS address with one command. RProxy is open source: use it on rproxy.app or run it on your own server.">
+<meta name="theme-color" content="#0f5c63">
+<link rel="canonical" href="https://rproxy.app/">
+<link rel="alternate" hreflang="en" href="https://rproxy.app/">
+<link rel="alternate" hreflang="tr" href="https://rproxy.app/tr/">
+<link rel="alternate" hreflang="x-default" href="https://rproxy.app/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rproxy.app/">
+<meta property="og:title" content="RProxy: put your local port on the internet">
+<meta property="og:description" content="Give the app running on your computer a public HTTPS address with one command. Open source.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <a class="logo" href="#top"><img src="icon.svg" alt="" width="32" height="32">RProxy</a>
+  <nav>
+    <a href="#ways">How it works</a>
+    <a href="#setup">Self-host</a>
+    <a class="lang" href="tr/" lang="tr" hreflang="tr">Türkçe</a>
+    <a class="star" href="https://github.com/erdemsarigh/rproxy">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 .8l2.2 4.6 5 .7-3.6 3.5.9 5L8 12.2l-4.5 2.4.9-5L.8 6.1l5-.7z"/></svg>
+      GitHub <b data-stars hidden></b>
+    </a>
+  </nav>
+</header>
+
+<main id="top">
+<section class="hero">
+  <div class="intro">
+    <h1>Put your local port on the internet</h1>
+    <p>One command gives the app on your computer an HTTPS address. No router, DNS or server changes.</p>
+  </div>
+
+  <form id="builder" class="builder">
+    <div class="fields">
+      <label>Port <input id="port" inputmode="numeric" value="3000" maxlength="5" autocomplete="off"></label>
+      <label>Username <input id="user" placeholder="optional" autocomplete="off" spellcheck="false"></label>
+      <label>Password <input id="password" placeholder="optional" autocomplete="off" spellcheck="false"></label>
+      <label>Name (paid members) <input id="name" placeholder="random" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+    </div>
+    <div class="command">
+      <code id="command">npx rproxy-app 3000</code>
+      <button type="submit">Copy</button>
+    </div>
+    <p id="note" role="status">Needs Node.js 22 or newer. No account.</p>
+  </form>
+
+  <div class="cables" aria-hidden="true">
+    <ul><li><span>localhost:</span>5173</li><li class="on"><span>localhost:</span><b id="cable-port">3000</b></li><li><span>localhost:</span>8080</li></ul>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+      <g class="shade"><path d="M0 16.7C26 16.7 24 44 50 44S74 16.7 100 16.7"/><path d="M0 50H100"/><path d="M0 83.3C26 83.3 24 56 50 56S74 83.3 100 83.3"/></g>
+      <path class="cable" d="M0 16.7C26 16.7 24 44 50 44S74 16.7 100 16.7"/>
+      <path class="cable" d="M0 83.3C26 83.3 24 56 50 56S74 83.3 100 83.3"/>
+      <path class="cable live" d="M0 50H100"/>
+    </svg>
+    <strong>443</strong>
+    <ul><li>p4t8w1zc6n<span>.rproxy.app</span></li><li class="on"><b id="cable-name">k7m2x9qahd</b><span>.rproxy.app</span></li><li>h3v9b5rj2y<span>.rproxy.app</span></li></ul>
+  </div>
+</section>
+
+<section id="ways" class="ways">
+  <div class="hosted">
+    <h2>On rproxy.app</h2>
+    <p>No setup, no account. Run the command and share the address you get. Stop the command and the address closes.</p>
+    <dl>
+      <div><dt>Address</dt><dd>You get a random free name. It changes each time you start the command.</dd></div>
+      <div><dt>Your own name</dt><dd>Choosing the name is for paid members: <code>yourname.rproxy.app</code></dd></div>
+      <div><dt>Access</dt><dd>Username and password are optional. Without them, anyone who has the address can open it.</dd></div>
+    </dl>
+    <a class="button" href="#top">Build the command</a>
+  </div>
+  <div class="own">
+    <h2>On your own server</h2>
+    <p>Same project, your domain. Every <code>IP:port</code> on your network can be a subdomain, with names you choose.</p>
+    <dl>
+      <div><dt>Address</dt><dd>As many as you want, like <code>demo.dev.example.com</code>.</dd></div>
+      <div><dt>Management</dt><dd>A web panel and a command line.</dd></div>
+      <div><dt>You need</dt><dd>A static IP, a domain and a machine that runs Node.js 22.</dd></div>
+    </dl>
+    <a class="button" href="#setup">Setup steps</a>
+  </div>
+</section>
+
+<section class="panel">
+  <div>
+    <h2>Everything you publish, on one screen</h2>
+    <p>The web panel of your own install: enter a target and publish it. Switch one off and its settings stay. The panel is in Turkish for now.</p>
+  </div>
+  <img src="panel.png" width="2160" height="822" alt="RProxy web panel, in Turkish: fields for target, subdomain, password and duration, above three live addresses.">
+  <ul>
+    <li><b>Time limits</b>Show a client your work and let the address close by itself after 8 hours.</li>
+    <li><b>Live status</b>The list shows when an app has stopped answering.</li>
+    <li><b>WebSocket</b>Hot reload in tools like Vite works from outside too.</li>
+    <li><b>Recent requests</b>Who asked for what, when, and how long it took.</li>
+  </ul>
+</section>
+
+<section id="setup" class="setup">
+  <h2>Run it on your own server</h2>
+  <ol>
+    <li><h3>DNS</h3><p>Add one wildcard A record that points to your static IP: <code>*.dev</code></p></li>
+    <li><h3>Router</h3><p>Forward ports 80 and 443 to the server. Do not forward 7080, the management port.</p></li>
+    <li><h3>RProxy</h3>
+<pre tabindex="0"><code>git clone https://github.com/erdemsarigh/rproxy
+cd rproxy
+npm ci --omit=dev
+node bin/rproxy.js init
+node bin/rproxy.js serve</code></pre><p>Needs Node.js 22 or newer.</p></li>
+    <li><h3>First address</h3>
+<pre tabindex="0"><code>node bin/rproxy.js expose 192.168.1.20:3000 --name demo</code></pre></li>
+  </ol>
+  <p>If Caddy already uses port 443, RProxy runs behind it and your existing sites stay up. If not, RProxy listens on 443 itself and gets its certificate through Cloudflare DNS. <a href="https://github.com/erdemsarigh/rproxy#readme">Details are in the README</a> (Turkish).</p>
+</section>
+
+<section class="source">
+  <h2>The code is on GitHub</h2>
+  <p>RProxy is open source under the MIT license. If it helps you, leave a star.</p>
+  <a class="button" href="https://github.com/erdemsarigh/rproxy">Open on GitHub <span data-stars hidden></span></a>
+</section>
+</main>
+
+<footer>
+  <span>© 2026 Erdem Sari</span>
+  <a href="https://github.com/erdemsarigh/rproxy">Source code</a>
+  <a href="https://github.com/erdemsarigh/rproxy/issues">Report a bug</a>
+  <a href="https://github.com/erdemsarigh/rproxy/blob/main/LICENSE">MIT license</a>
+</footer>
+
+<script src="site.js"></script>
+</body>
+</html>

@@ -121,3 +121,7 @@ Cloudflare'in turuncu bulutunu açarsanız gerçek ziyaretçi IP'si için `stand
 ## Geliştirme
 
 `npm test`. Proxy çekirdeği `src/proxy.js`, tünel sunucusu `src/tunnels.js`, tünel istemcisi `client/`, API `src/admin.js`, sertifikalar `src/certs.js`, arayüz `public/`. Tek bağımlılık `acme-client`.
+
+## Lisans
+
+[MIT](LICENSE)
