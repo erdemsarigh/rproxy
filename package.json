@@ -2,6 +2,7 @@
   "name": "rproxy",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Yerel ağdaki IP:port adreslerini HTTPS subdomain olarak internete açan reverse proxy",
   "type": "module",
   "bin": { "rproxy": "bin/rproxy.js" },
