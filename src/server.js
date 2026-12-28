@@ -2,8 +2,10 @@ import http from 'node:http';
 import http2 from 'node:http2';
 import { createAdmin } from './admin.js';
 import { CertificateManager } from './certs.js';
+import { Members } from './members.js';
 import { Proxy } from './proxy.js';
 import { Store } from './store.js';
+import { Tunnels } from './tunnels.js';
 import { UserError } from './validate.js';
 
 // Süre sınırı yok: büyük yüklemeler ve uzun yanıtlar kesilmesin. Başlık süresi sınırı ayrıca geçerli.
@@ -12,7 +14,9 @@ const HTTP_OPTIONS = { requestTimeout: 0, headersTimeout: 30_000, keepAliveTimeo
 export async function startServer(config) {
   const store = new Store(config.dataDir);
   if (!store.state.passwordHash) throw new UserError('Yönetim parolası yok. Önce "rproxy init" çalıştırın.');
-  const proxy = new Proxy({ config, store });
+  const members = config.tunnel.enabled ? new Members(config.dataDir) : null;
+  const tunnels = members && new Tunnels({ config, store, members });
+  const proxy = new Proxy({ config, store, tunnels });
   const servers = [];
   const listen = async (server, port, bind) => {
     server.on('clientError', (_err, socket) => socket.destroy());
@@ -30,6 +34,9 @@ export async function startServer(config) {
     if (config.mode === 'caddy') {
       const server = http.createServer(HTTP_OPTIONS, proxy.handleRequest).on('upgrade', proxy.handleUpgrade);
       ports.http = await listen(server, config.proxy.httpPort, config.proxy.bind);
+      // Tünel adresleri rastgele; her birine ayrı sertifika almak Let's Encrypt sınırına takılır. Wildcard'ı biz
+      // alırız, Caddy /api/caddy-cert adresinden okur.
+      if (tunnels && config.cloudflare.apiToken) certs = new CertificateManager(config);
     } else {
       const secure = http2.createSecureServer({ allowHTTP1: true, minVersion: 'TLSv1.2', ...HTTP_OPTIONS });
       secure.on('request', proxy.handleRequest).on('upgrade', proxy.handleUpgrade);
@@ -39,9 +46,10 @@ export async function startServer(config) {
       certs = new CertificateManager(config);
       certs.on('certificate', ({ key, cert }) => secure.setSecureContext({ key, cert, minVersion: 'TLSv1.2' }));
     }
-    const admin = http.createServer(createAdmin({ config, store, proxy, certs }));
+    const admin = http.createServer(createAdmin({ config, store, proxy, certs, members, tunnels }));
     ports.admin = await listen(admin, config.admin.port, config.admin.bind);
   } catch (err) {
+    tunnels?.close();
     proxy.close();
     for (const server of servers) server.close();
     throw err;
@@ -52,9 +60,12 @@ export async function startServer(config) {
     store,
     proxy,
     certs,
+    members,
+    tunnels,
     ports,
     async close() {
       certs?.stop();
+      tunnels?.close();
       proxy.close();
       await Promise.all(servers.map((server) => new Promise((resolve) => {
         server.close(resolve);

@@ -84,6 +84,18 @@ Uygulamanız yalnızca `localhost` dinliyorsa RProxy ona başka makineden ulaşa
 
 Vite "This host is not allowed" derse: `rproxy update demo --host-header target` veya arayüzde "Host başlığını hedef adresle değiştir".
 
+## rproxy-app: ağ dışındaki bir bilgisayarın localhost'unu yayınlamak
+
+`client/` klasöründeki npm paketi, modem veya sunucu ayarı gerektirmeden yerel bir portu açar. Uygulama yalnızca `localhost` dinlese de çalışır, WebSocket geçer.
+
+```bash
+npx rproxy-app 3000                                  # rastgele adres
+npx rproxy-app 3000 --user erdem --password gizli123 # ziyaretçiden parola ister
+npx rproxy-app 3000 --name demo                      # https://demo.rproxy.app, paralı üyeler
+```
+
+İstemci sunucuya dışarıya doğru tek bir HTTPS bağlantısı açar, ziyaretçi istekleri bu bağlantıdan gelir. Sunucu tarafı `rproxy init --tunnel` ile kurulur; adım adım: [deploy/rproxy-app.md](deploy/rproxy-app.md). Üyeler `rproxy member`, açık tüneller `rproxy tunnel` ile yönetilir.
+
 ## Güvenlik
 
 - Parolasız yayın, adresi bilen herkese açıktır. Geliştirme sunucuları çoğu zaman kaynak kodu ve hata ayrıntılarını gösterir; parola ve süre kullanın.
@@ -104,8 +116,8 @@ Cloudflare'in turuncu bulutunu açarsanız gerçek ziyaretçi IP'si için `stand
 
 ## Ayarlar
 
-`RPROXY_HOME` (varsayılan `~/.rproxy`) altında `config.json` elle düzenlenebilir, değişiklik için servisi yeniden başlatın. `state.json` yayınları tutar ve RProxy tarafından yazılır.
+`RPROXY_HOME` (varsayılan `~/.rproxy`) altında `config.json` elle düzenlenebilir, değişiklik için servisi yeniden başlatın. `state.json` yayınları, `members.json` tünel üyelerini tutar; ikisini de RProxy yazar. `tunnel` bölümünde IP başına (3), üye başına (10) ve toplam (500) açık tünel sınırı ile üye başına ad sayısı (5) değişir.
 
 ## Geliştirme
 
-`npm test`. Proxy çekirdeği `src/proxy.js`, API `src/admin.js`, sertifikalar `src/certs.js`, arayüz `public/`. Tek bağımlılık `acme-client`.
+`npm test`. Proxy çekirdeği `src/proxy.js`, tünel sunucusu `src/tunnels.js`, tünel istemcisi `client/`, API `src/admin.js`, sertifikalar `src/certs.js`, arayüz `public/`. Tek bağımlılık `acme-client`.

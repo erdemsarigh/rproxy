@@ -14,6 +14,7 @@ export async function startRProxy(overrides = {}) {
   const config = { ...defaultConfig('caddy'), domain: DOMAIN, dataDir };
   Object.assign(config.proxy, { bind: '127.0.0.1', httpPort: 0 }, overrides.proxy);
   Object.assign(config.admin, { bind: '127.0.0.1', port: 0 }, overrides.admin);
+  Object.assign(config.tunnel, overrides.tunnel);
   const seed = new Store(dataDir);
   await seed.setPassword(PASSWORD);
   const token = seed.addToken('test');

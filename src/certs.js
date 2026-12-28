@@ -18,6 +18,8 @@ export class CertificateManager extends EventEmitter {
     super();
     this.config = config;
     this.name = `*.${config.domain}`;
+    // Tünel kurulumunda tanıtım sayfası alan adının kökünde durur; aynı sertifika onu da kapsasın.
+    this.names = config.tunnel?.enabled ? [this.name, config.domain] : [this.name];
     const issuer = crypto.createHash('sha256').update(config.acme.directoryUrl).digest('hex').slice(0, 8);
     const dir = path.join(config.dataDir, 'certs');
     // Test sunucusundan alınan sertifika ve hesap, gerçek olanla karışmasın.
@@ -78,10 +80,10 @@ export class CertificateManager extends EventEmitter {
     const account = await this.#account();
     const client = new acme.Client({ directoryUrl: settings.directoryUrl, ...account });
     const [key, csr] = await acme.crypto.createCsr(
-      { altNames: [this.name] },
+      { altNames: this.names },
       await acme.crypto.createPrivateEcdsaKey(),
     );
-    let removeTxt;
+    const removers = [];
     const cert = await client.auto({
       csr,
       email: settings.email || undefined,
@@ -91,11 +93,11 @@ export class CertificateManager extends EventEmitter {
       skipChallengeVerification: true,
       challengeCreateFn: async (_authz, _challenge, value) => {
         const name = `_acme-challenge.${domain}`;
-        removeTxt = await cf.addTxt(domain, name, value);
+        removers.push(await cf.addTxt(domain, name, value));
         await waitForTxt(name, value);
       },
       challengeRemoveFn: async () => {
-        await removeTxt?.().catch((err) => console.warn(`[tls] TXT kaydı silinemedi: ${err.message}`));
+        await removers.pop()?.().catch((err) => console.warn(`[tls] TXT kaydı silinemedi: ${err.message}`));
       },
     });
     // Hesap adresi de saklanır; yoksa acme-client her yenilemede hesabı boş veriyle güncellemeye çalışıp reddedilir.

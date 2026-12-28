@@ -33,7 +33,7 @@ Yayınlama
 Kurulum
   rproxy init                          Sunucuyu ilk kez ayarla
   rproxy serve                         Sunucuyu çalıştır
-  rproxy caddy [--host <ip>]           Caddyfile'a eklenecek bölümü yazdır
+  rproxy caddy [--host <ip>]           Caddyfile'a eklenecek bölümü yazdır (tünel hizmetinde: [--site <klasör>])
   rproxy login <http://sunucu:7080>    Bu makinedeki CLI'ı sunucuya bağla
   rproxy logout                        Bağlantıyı kaldır
   rproxy status                        Sertifika ve DNS durumu
@@ -41,6 +41,18 @@ Kurulum
   rproxy cert renew                    Sertifikayı hemen yenile
   rproxy passwd                        Yönetim parolasını değiştir
   rproxy reset-password                Parola unutulduysa, sunucuda ve servis kapalıyken
+
+Tünel hizmeti (init --tunnel ile kurulan sunucuda; kullanıcılar rproxy-app ile bağlanır)
+  rproxy member list                   Üyeler
+  rproxy member add <e-posta> [--paid | --paid-for 30d]
+                                       Üye ekle ve anahtarını göster (anahtar bir kez görünür)
+  rproxy member update <e-posta> [--paid | --paid-for 30d | --free] [--new-key]
+  rproxy member remove <e-posta>       Üyeyi sil, adlarını serbest bırak
+  rproxy member release <ad>           Ayrılmış bir adı serbest bırak
+  rproxy tunnel list                   Açık tüneller
+  rproxy tunnel close <ad> [--block]   Tüneli kapat, istenirse açan IP adresini engelle
+  rproxy tunnel blocked                Engelli IP adresleri
+  rproxy tunnel unblock <ip>           Engeli kaldır
 
 list, logs, status ve expose komutlarında --json kullanılabilir.
 `;
@@ -60,10 +72,11 @@ const COMMANDS = {
   init: [init, {
     domain: { type: 'string' }, mode: { type: 'string' }, 'public-ip': { type: 'string' },
     'cf-token': { type: 'string' }, email: { type: 'string' }, password: { type: 'string' },
-    staging: { type: 'boolean' }, force: { type: 'boolean' },
+    staging: { type: 'boolean' }, force: { type: 'boolean' }, tunnel: { type: 'boolean' },
+    'http-port': { type: 'string' }, 'admin-port': { type: 'string' },
   }],
   serve: [serve, {}],
-  caddy: [caddy, { host: { type: 'string' } }],
+  caddy: [caddy, { host: { type: 'string' }, site: { type: 'string' } }],
   login: [login, { password: { type: 'string' } }],
   logout: [logout, {}],
   expose: [expose, { ...routeOptions, ...json }],
@@ -79,6 +92,10 @@ const COMMANDS = {
   status: [status, json],
   dns: [dnsSync, { force: { type: 'boolean' } }],
   cert: [certRenew, {}],
+  member: [member, {
+    paid: { type: 'boolean' }, 'paid-for': { type: 'string' }, free: { type: 'boolean' }, 'new-key': { type: 'boolean' }, ...json,
+  }],
+  tunnel: [tunnel, { block: { type: 'boolean' }, ...json }],
   passwd: [passwd, {}],
   'reset-password': [resetPassword, { password: { type: 'string' } }],
 };
@@ -129,6 +146,9 @@ async function init({ values }) {
   if (publicIp && !net.isIPv4(publicIp)) throw new UserError(`Geçersiz IPv4 adresi: ${publicIp}`);
   const optional = mode === 'caddy' ? ', isteğe bağlı' : '';
   const apiToken = await get('cf-token', `Cloudflare API anahtarı (Zone:Read + DNS:Edit${optional})`, '', true);
+  if (values.tunnel && !apiToken && !process.env.RPROXY_CF_TOKEN) {
+    throw new UserError('Tünel hizmetinde wildcard sertifika için Cloudflare API anahtarı gerekir.');
+  }
   if (mode === 'standalone' && !apiToken && !process.env.RPROXY_CF_TOKEN) {
     throw new UserError('standalone biçiminde wildcard sertifika için Cloudflare API anahtarı gerekir.');
   }
@@ -138,6 +158,9 @@ async function init({ values }) {
   const config = defaultConfig(mode);
   Object.assign(config, { domain, publicIp: publicIp || null });
   config.cloudflare.apiToken = apiToken;
+  if (values.tunnel) config.tunnel.enabled = true;
+  if (values['http-port']) config.proxy.httpPort = parseTarget(values['http-port']).port;
+  if (values['admin-port']) config.admin.port = parseTarget(values['admin-port']).port;
   config.acme.email = email;
   if (values.staging) config.acme.directoryUrl = 'https://acme-staging-v02.api.letsencrypt.org/directory';
 
@@ -155,7 +178,7 @@ async function init({ values }) {
       console.warn(`DNS kaydı ayarlanamadı: ${err.message}`);
     }
   } else {
-    console.log(`DNS: *.${domain} için statik IP'nize giden bir A kaydı ekleyin.`);
+    console.log(`DNS: ${values.tunnel ? `${domain} ve ` : ''}*.${domain} için statik IP'nize giden ${values.tunnel ? 'birer' : 'bir'} A kaydı ekleyin.`);
   }
   if (mode === 'caddy') console.log(`\nCaddyfile'a eklenecekler:\n\n${caddySnippet(config)}`);
   console.log('Sunucuyu başlatmak için: rproxy serve');
@@ -180,7 +203,7 @@ function lanAddress() {
 }
 
 function caddy({ values }) {
-  console.log(caddySnippet(loadConfig(), values.host));
+  console.log(caddySnippet(loadConfig(), values.host, values.site));
 }
 
 async function resetPassword({ values }) {
@@ -383,6 +406,66 @@ async function certRenew({ positionals }) {
   console.log('Sertifika isteniyor, bu bir iki dakika sürebilir...');
   const cert = await api('POST', '/api/cert/renew');
   console.log(`Sertifika hazır, bitiş ${new Date(cert.expiresAt).toLocaleDateString('tr-TR')}.`);
+}
+
+async function member({ values, positionals: [action, who] }) {
+  const input = {};
+  if (values.paid) input.paid = true;
+  if (values['paid-for']) input.paidFor = values['paid-for'];
+  if (values.free) input.paid = false;
+  if (action === 'list') {
+    const members = await api('GET', '/api/members');
+    if (values.json) return console.log(JSON.stringify(members, null, 2));
+    if (!members.length) return console.log('Üye yok. Eklemek için: rproxy member add <e-posta> --paid-for 30d');
+    return printTable(['E-POSTA', 'ÜYELİK', 'ADLAR'], members.map((m) => [m.email, describePlan(m), m.names.join(', ') || '-']));
+  }
+  required([who], action === 'release' ? 'Ad' : 'E-posta');
+  const url = `/api/members/${encodeURIComponent(who)}`;
+  if (action === 'add') return printMember(await api('POST', '/api/members', { email: who, ...input }));
+  if (action === 'update') {
+    if (values['new-key']) input.newKey = true;
+    if (!Object.keys(input).length) throw new UserError('Değiştirilecek bir seçenek verin: --paid, --paid-for, --free, --new-key');
+    return printMember(await api('PATCH', url, input));
+  }
+  if (action === 'remove') {
+    await api('DELETE', url);
+    return console.log(`Silindi: ${who}`);
+  }
+  if (action === 'release') {
+    await api('DELETE', `/api/names/${encodeURIComponent(who)}`);
+    return console.log(`Serbest: ${who}`);
+  }
+  throw new UserError('Kullanım: rproxy member list|add|update|remove|release');
+}
+
+const describePlan = (m) =>
+  !m.paid ? 'ücretsiz' : !m.active ? 'süresi doldu' : m.paidUntil ? `paralı, bitiş ${new Date(m.paidUntil).toLocaleDateString('tr-TR')}` : 'paralı, süresiz';
+
+function printMember(m) {
+  console.log(`${m.email}: ${describePlan(m)}`);
+  if (m.key) console.log(`Anahtar (bir daha gösterilmez): ${m.key}\nÜye şunu çalıştırmalı: npx rproxy-app login <anahtar>`);
+}
+
+async function tunnel({ values, positionals: [action, what] }) {
+  if (action === 'list') {
+    const tunnels = await api('GET', '/api/tunnels');
+    if (values.json) return console.log(JSON.stringify(tunnels, null, 2));
+    if (!tunnels.length) return console.log('Açık tünel yok.');
+    return printTable(['ADRES', 'ÜYE', 'IP', 'PAROLA', 'İSTEK', 'AÇILIŞ'], tunnels.map((t) => [
+      t.url, t.member ?? '-', t.ip, t.auth ? t.auth.username : '-', String(t.requests), new Date(t.openedAt).toLocaleString('tr-TR'),
+    ]));
+  }
+  if (action === 'blocked') return console.log((await api('GET', '/api/blocked')).join('\n') || 'Engelli adres yok.');
+  required([what], action === 'unblock' ? 'IP adresi' : 'Tünel adı');
+  if (action === 'close') {
+    const closed = await api('DELETE', `/api/tunnels/${encodeURIComponent(what)}`, { block: Boolean(values.block) });
+    return console.log(`Kapatıldı: ${closed.url}${values.block ? ` (${closed.ip} engellendi)` : ''}`);
+  }
+  if (action === 'unblock') {
+    await api('DELETE', `/api/blocked/${encodeURIComponent(what)}`);
+    return console.log(`Engel kalktı: ${what}`);
+  }
+  throw new UserError('Kullanım: rproxy tunnel list|close|blocked|unblock');
 }
 
 async function passwd() {

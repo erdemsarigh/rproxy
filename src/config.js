@@ -26,6 +26,8 @@ export function defaultConfig(mode) {
       allowedNetworks: ['loopback', 'private'],
       allowPublic: false,
     },
+    // Dışarıdaki kullanıcıların kendi localhost portlarını rproxy-app ile yayınlaması.
+    tunnel: { enabled: false, host: 'tunnel', maxPerIp: 3, maxPerMember: 10, maxNames: 5, maxTotal: 500 },
     cloudflare: { apiToken: '' },
     acme: { email: '', directoryUrl: 'https://acme-v02.api.letsencrypt.org/directory' },
   };
@@ -50,7 +52,7 @@ export function loadConfig() {
   }
   const base = defaultConfig(saved.mode);
   const config = { ...base, ...saved };
-  for (const key of ['proxy', 'admin', 'cloudflare', 'acme']) config[key] = { ...base[key], ...saved[key] };
+  for (const key of ['proxy', 'admin', 'tunnel', 'cloudflare', 'acme']) config[key] = { ...base[key], ...saved[key] };
   if (process.env.RPROXY_CF_TOKEN) config.cloudflare.apiToken = process.env.RPROXY_CF_TOKEN;
   config.dataDir = homeDir();
   return config;

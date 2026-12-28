@@ -9,6 +9,7 @@ import { HOP_HEADER } from './proxy.js';
 import { FailureLimiter, checkAdminPassword, randomToken, verifyPassword } from './secrets.js';
 import { isExpired } from './store.js';
 import { UserError, formatTarget } from './validate.js';
+import { isPaid } from './members.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const FILES = {
@@ -27,7 +28,7 @@ const SESSION_TTL_MS = 7 * 24 * 3600_000;
 const SESSION_COOKIE = 'rproxy_session';
 
 /** Yönetim arayüzü ve API. İnternete açık proxy'den ayrı bir portta çalışır. */
-export function createAdmin({ config, store, proxy, certs }) {
+export function createAdmin({ config, store, proxy, certs, members, tunnels }) {
   const allowed = networkMatcher(config.admin.allowedNetworks);
   const limiter = new FailureLimiter();
   const health = new HealthChecker();
@@ -67,10 +68,37 @@ export function createAdmin({ config, store, proxy, certs }) {
   const cookieHeader = (value, maxAge) =>
     `${SESSION_COOKIE}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Strict`;
 
+  const describeMember = (member) => {
+    const { keyHash, ...rest } = member;
+    return { ...rest, active: isPaid(member), names: members.namesOf(member) };
+  };
+  const describeTunnel = ({ route, ip, memberId, named, openedAt }) => ({
+    subdomain: route.subdomain,
+    url: `https://${route.subdomain}.${config.domain}`,
+    port: route.port,
+    auth: route.auth && { username: route.auth.username },
+    member: members.byId(memberId)?.email ?? null,
+    named,
+    ip,
+    openedAt,
+    requests: proxy.stats.get(route.id)?.requests ?? 0,
+    openConnections: proxy.openCount(route.id),
+  });
+
   const open = {
+    // Caddy'nin "get_certificate http" isteği. Özel anahtar içerdiği için yalnızca aynı makineye açık.
+    'GET /api/caddy-cert': ({ remote, proxied, res }) => {
+      if (proxied || !isLoopback(remote)) throw new UserError('Yalnızca aynı makineden okunabilir.', 403);
+      if (!certs?.current) {
+        res.statusCode = 204;
+        return null;
+      }
+      res.setHeader('content-type', 'application/x-pem-file');
+      return `${certs.current.cert.trim()}\n${certs.current.key.trim()}\n`;
+    },
     // Caddy'nin on_demand_tls "ask" sorusu: bu isim için sertifika alınabilir mi?
     'GET /api/tls-check': ({ query }) => {
-      if (!proxy.resolveRoute(query.get('domain'))) throw new UserError('Bu alan adında yayın yok.', 404);
+      if (!tunnels?.isEndpoint(query.get('domain')) && !proxy.resolveRoute(query.get('domain'))) throw new UserError('Bu alan adında yayın yok.', 404);
       return { ok: true };
     },
     'POST /api/login': async ({ body, ip, res }) => {
@@ -145,6 +173,50 @@ export function createAdmin({ config, store, proxy, certs }) {
     },
   };
 
+  if (tunnels) {
+    Object.assign(guarded, {
+      'GET /api/members': () => members.list.map(describeMember),
+      'POST /api/members': ({ body, res }) => {
+        const { member, key } = members.add(body);
+        res.statusCode = 201;
+        return { ...describeMember(member), key };
+      },
+      'PATCH /api/members/:key': ({ key: id, body }) => {
+        const { member, key } = members.update(id, body);
+        tunnels.recheckMembers();
+        return { ...describeMember(member), key };
+      },
+      'DELETE /api/members/:key': ({ key }) => {
+        const member = members.remove(key);
+        tunnels.recheckMembers();
+        return { email: member.email };
+      },
+      'DELETE /api/names/:key': ({ key }) => {
+        members.releaseName(key);
+        return { ok: true };
+      },
+      'GET /api/tunnels': () => [...tunnels.active.values()].map(describeTunnel),
+      'DELETE /api/tunnels/:key': ({ key, body }) => {
+        const tunnel = tunnels.active.get(key);
+        if (!tunnel) throw new UserError(`Açık tünel yok: ${key}`, 404);
+        const summary = describeTunnel(tunnel);
+        if (body.block === true) {
+          members.block(tunnel.ip);
+          // Aynı adresten açılmış diğer tüneller de kapanır.
+          for (const [name, other] of [...tunnels.active]) if (other.ip === tunnel.ip) tunnels.end(name, 'blocked');
+        } else {
+          tunnels.end(key);
+        }
+        return summary;
+      },
+      'GET /api/blocked': () => members.state.blockedIps,
+      'DELETE /api/blocked/:key': ({ key }) => {
+        members.unblock(key);
+        return { ok: true };
+      },
+    });
+  }
+
   return async function handleAdmin(req, res) {
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     try {
@@ -160,12 +232,14 @@ export function createAdmin({ config, store, proxy, certs }) {
         return res.end(fs.readFileSync(path.join(PUBLIC_DIR, file)));
       }
 
-      const keyed = /^(\/api\/routes)\/([\w-]+)$/.exec(url.pathname);
-      const name = `${req.method} ${keyed ? '/api/routes/:key' : url.pathname}`;
+      const keyed = /^\/api\/(routes|members|names|tunnels|blocked)\/([^/]+)$/.exec(url.pathname);
+      const name = `${req.method} ${keyed ? `/api/${keyed[1]}/:key` : url.pathname}`;
       const context = {
         res,
         query: url.searchParams,
-        key: keyed?.[2],
+        key: keyed && decodeKey(keyed[2]),
+        remote,
+        proxied,
         ip: proxied ? String(req.headers['x-real-ip']) : remote,
         who: credential(req),
       };
@@ -174,6 +248,7 @@ export function createAdmin({ config, store, proxy, certs }) {
       if (!handler) throw new UserError('Bulunamadı.', 404);
       if (req.method !== 'GET') context.body = await readJson(req);
       const result = await handler(context);
+      if (typeof result === 'string' || result === null) return res.end(result ?? undefined);
       sendJson(res, res.statusCode, result);
     } catch (err) {
       if (!(err instanceof UserError)) console.error('[admin]', err);
@@ -182,6 +257,16 @@ export function createAdmin({ config, store, proxy, certs }) {
       });
     }
   };
+}
+
+const isLoopback = networkMatcher(['loopback']);
+
+function decodeKey(text) {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    throw new UserError('Geçersiz adres.');
+  }
 }
 
 function sendJson(res, status, value) {

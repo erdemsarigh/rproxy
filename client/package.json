@@ -1,0 +1,13 @@
+{
+  "name": "rproxy-app",
+  "version": "0.1.0",
+  "description": "Expose a local port to the internet over HTTPS, with an optional username and password",
+  "type": "module",
+  "bin": { "rproxy-app": "bin/rproxy-app.js" },
+  "exports": "./src/tunnel.js",
+  "files": ["bin", "src"],
+  "engines": { "node": ">=22" },
+  "homepage": "https://rproxy.app",
+  "repository": { "type": "git", "url": "git+https://github.com/erdemsarigh/rproxy.git", "directory": "client" },
+  "keywords": ["tunnel", "localhost", "expose", "reverse-proxy", "https", "webhook"]
+}

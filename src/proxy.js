@@ -24,9 +24,16 @@ const REPLACED = new Set(['host', 'forwarded', 'x-forwarded-for', 'x-forwarded-p
 const RETRYABLE = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export class Proxy {
-  constructor({ config, store }) {
+  constructor({ config, store, tunnels = null }) {
     this.domain = config.domain;
     this.store = store;
+    this.tunnels = tunnels;
+    if (tunnels) {
+      tunnels.onClose = (route) => {
+        this.closeRoute(route.id);
+        this.stats.delete(route.id);
+      };
+    }
     this.isTrusted = networkMatcher(config.proxy.trustedProxies);
     this.limiter = new FailureLimiter();
     this.verified = new Map();
@@ -76,7 +83,11 @@ export class Proxy {
   resolveRoute(authority) {
     const hostname = String(authority ?? '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
     const suffix = `.${this.domain}`;
-    return hostname.endsWith(suffix) ? this.store.active(hostname.slice(0, -suffix.length)) : null;
+    return hostname.endsWith(suffix) ? this.#active(hostname.slice(0, -suffix.length)) : null;
+  }
+
+  #active(subdomain) {
+    return this.store.active(subdomain) ?? this.tunnels?.route(subdomain) ?? null;
   }
 
   /** İletmeden önceki ortak kontroller. Reddedilen istek için { deny } döner. */
@@ -93,7 +104,7 @@ export class Proxy {
 
     const auth = await this.#authorize(route, req, client.ip);
     // Parola doğrulanırken yayın kapatılmış olabilir.
-    if (this.store.active(route.subdomain) !== route) {
+    if (this.#active(route.subdomain) !== route) {
       return { ...context, deny: [404, 'Bu adreste yayın yok', 'Yayın az önce değişti veya kapatıldı.'] };
     }
     return { ...context, route, ...auth };
@@ -207,12 +218,13 @@ export class Proxy {
       method: req.method,
       path: req.url,
       headers,
-      agent: secure ? (route.insecureTls ? this.agents.insecure : this.agents.https) : this.agents.http,
+      agent: route.agent ? route.agent : secure ? (route.insecureTls ? this.agents.insecure : this.agents.https) : this.agents.http,
       ...(secure && { rejectUnauthorized: !route.insecureTls, servername: net.isIP(route.host) ? '' : route.host }),
     };
   }
 
   handleRequest = async (req, res) => {
+    if (this.tunnels?.isEndpoint(req.headers[':authority'] ?? req.headers.host)) return this.tunnels.handleRequest(req, res);
     const context = await this.#admit(req);
     if (res.destroyed || res.stream?.destroyed) return;
     if (context.deny) {
@@ -325,6 +337,10 @@ export class Proxy {
 
   handleUpgrade = async (req, socket, head) => {
     socket.on('error', () => socket.destroy());
+    if (this.tunnels?.isEndpoint(req.headers.host)) {
+      const client = resolveClient(req.socket.remoteAddress, req.headers['x-forwarded-for'], this.isTrusted);
+      return this.tunnels.handleUpgrade(req, socket, head, client);
+    }
     const context = await this.#admit(req);
     if (socket.destroyed) return;
     if (context.deny) {
@@ -336,7 +352,7 @@ export class Proxy {
     const options = this.#upstreamOptions(req, context);
     options.headers.connection = 'Upgrade';
     options.headers.upgrade = req.headers.upgrade;
-    options.agent = false;
+    options.agent = route.agent ?? false;
 
     const upstream = this.#request(options);
     let upstreamSocket;
@@ -385,7 +401,15 @@ export class Proxy {
 
 function rejectSocket(socket, status, headers = {}) {
   const lines = Object.entries({ ...headers, connection: 'close', 'content-length': 0 }).map(([k, v]) => `${k}: ${v}\r\n`);
-  socket.end(`HTTP/1.1 ${status} ${http.STATUS_CODES[status]}\r\n${lines.join('')}\r\n`);
+  finishSocket(socket, `HTTP/1.1 ${status} ${http.STATUS_CODES[status]}\r\n${lines.join('')}\r\n`);
+}
+
+/** Yanıtı yazıp soketi kapatır. Karşı taraf veri göndermeyi sürdürürse soket açık kalmasın. */
+export function finishSocket(socket, text) {
+  socket.end(text);
+  socket.resume();
+  const timer = setTimeout(() => socket.destroy(), 5_000).unref();
+  socket.on('close', () => clearTimeout(timer));
 }
 
 function rawHead(response, setCookie, closing = false) {

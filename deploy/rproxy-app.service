@@ -1,0 +1,20 @@
+[Unit]
+Description=RProxy tunnel hizmeti (rproxy.app)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=rproxy-app
+Environment=RPROXY_HOME=/var/lib/rproxy-app
+ExecStart=/usr/bin/env node /opt/rproxy-app/bin/rproxy.js serve
+Restart=on-failure
+RestartSec=5
+StateDirectory=rproxy-app
+StateDirectoryMode=0700
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
