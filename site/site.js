@@ -1,30 +1,58 @@
 'use strict';
 
-const REPO = 'erdemsarigh/rproxy';
+const REPO = 'erdemsarigh/rproxy-rust';
 
 // Komut satırı aracının adı veya seçenekleri değişirse yalnızca burası ve
-// index.html içindeki #komut örneği güncellenir.
+// index.html ile tr/index.html içindeki #command örneği güncellenir.
 const CLI = { run: 'npx rproxy-app', user: '--user', password: '--password', name: '--name' };
+
+// Yeni bir dil için: bu tabloya bir bölüm, <dil>/index.html ve dil bağlantıları eklenir.
+const TEXT = {
+  en: {
+    port: 'Port must be a number from 1 to 65535.',
+    userNeedsPassword: 'Add a password to go with the username.',
+    shortPassword: 'Password must be at least 6 characters.',
+    name: 'A name can only use a-z, 0-9 and hyphens.',
+    paidName: (login) => `Choosing a name is for paid members. First run: ${login}`,
+    key: '<key>',
+    copied: 'Copied. Paste it into your terminal.',
+    selected: 'Command selected, ready to copy.',
+    stars: (count) => `${count} stars`,
+  },
+  tr: {
+    port: 'Port 1 ile 65535 arasında bir sayı olmalı.',
+    userNeedsPassword: 'Kullanıcı adı için parola da yazın.',
+    shortPassword: 'Parola en az 6 karakter olmalı.',
+    name: 'Ad yalnızca a-z, 0-9 ve tire içerebilir.',
+    paidName: (login) => `Ad seçmek ücretli üyelere özel. Önce: ${login}`,
+    key: '<anahtar>',
+    copied: 'Kopyalandı. Terminale yapıştırıp çalıştırın.',
+    selected: 'Komut seçildi, kopyalayabilirsiniz.',
+    stars: (count) => `${count} yıldız`,
+  },
+};
+const LANG = document.documentElement.lang;
+const text = TEXT[LANG];
 
 const $ = (id) => document.getElementById(id);
 
 // --- Komut hazırlama ---
 
-const RANDOM_NAME = $('kablo-ad').textContent;
-const DEFAULT_NOTE = $('not').textContent;
-const quote = (text) => (/^[\w.@:-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`);
+const RANDOM_NAME = $('cable-name').textContent;
+const DEFAULT_NOTE = $('note').textContent;
+const quote = (value) => (/^[\w.@:-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`);
 
 function buildCommand() {
   const port = $('port').value.trim();
-  const user = $('kullanici').value.trim();
-  const password = $('parola').value;
-  const name = $('ad').value.trim().toLowerCase();
+  const user = $('user').value.trim();
+  const password = $('password').value;
+  const name = $('name').value.trim().toLowerCase();
 
   let error = '';
-  if (!/^\d+$/.test(port) || port < 1 || port > 65535) error = 'Port 1 ile 65535 arasında bir sayı olmalı.';
-  else if (user && !password) error = 'Kullanıcı adı için parola da yazın.';
-  else if (password && password.length < 6) error = 'Parola en az 6 karakter olmalı.';
-  else if (name && !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(name)) error = 'Ad yalnızca a-z, 0-9 ve tire içerebilir.';
+  if (!/^\d+$/.test(port) || port < 1 || port > 65535) error = text.port;
+  else if (user && !password) error = text.userNeedsPassword;
+  else if (password && password.length < 6) error = text.shortPassword;
+  else if (name && !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(name)) error = text.name;
 
   const parts = [CLI.run, port || '3000'];
   if (user) parts.push(CLI.user, quote(user));
@@ -35,23 +63,23 @@ function buildCommand() {
 
 function render() {
   const { command, error, port, name } = buildCommand();
-  $('komut').textContent = command;
-  $('not').textContent = error || (name ? `Ad seçmek ücretli üyelere özel. Önce: ${CLI.run} login <anahtar>` : DEFAULT_NOTE);
-  $('kablo-port').textContent = port || '3000';
-  $('kablo-ad').textContent = (!error && name) || RANDOM_NAME;
+  $('command').textContent = command;
+  $('note').textContent = error || (name ? text.paidName(`${CLI.run} login ${text.key}`) : DEFAULT_NOTE);
+  $('cable-port').textContent = port || '3000';
+  $('cable-name').textContent = (!error && name) || RANDOM_NAME;
 }
 
-$('komut-formu').addEventListener('input', render);
-$('komut-formu').addEventListener('submit', async (event) => {
+$('builder').addEventListener('input', render);
+$('builder').addEventListener('submit', async (event) => {
   event.preventDefault();
   const { command, error } = buildCommand();
   if (error) return;
   try {
     await navigator.clipboard.writeText(command);
-    $('not').textContent = 'Kopyalandı. Terminale yapıştırıp çalıştırın.';
+    $('note').textContent = text.copied;
   } catch {
-    getSelection().selectAllChildren($('komut'));
-    $('not').textContent = 'Komut seçildi, kopyalayabilirsiniz.';
+    getSelection().selectAllChildren($('command'));
+    $('note').textContent = text.selected;
   }
 });
 render();
@@ -90,10 +118,10 @@ async function loadStars() {
 
 loadStars().then((count) => {
   if (count === null) return;
-  const text = new Intl.NumberFormat('tr', { notation: 'compact', maximumFractionDigits: 1 }).format(count);
+  const label = new Intl.NumberFormat(LANG, { notation: 'compact', maximumFractionDigits: 1 }).format(count);
   for (const el of document.querySelectorAll('[data-stars]')) {
-    el.textContent = text;
-    el.setAttribute('aria-label', `${count} yıldız`);
+    el.textContent = label;
+    el.setAttribute('aria-label', text.stars(count));
     el.hidden = false;
   }
 });

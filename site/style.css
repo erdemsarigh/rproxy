@@ -48,7 +48,7 @@ input::placeholder { color: #5f777b; opacity: 1; }
 .command code { flex: 1; align-self: center; padding: 14px 16px; font-size: 16px; }
 .command button { flex: none; min-width: 108px; min-height: 52px; padding: 0 18px; border: 0; background: var(--cable); color: #10282c; font: 700 16px Schibsted, system-ui, sans-serif; cursor: pointer; }
 .command button:hover { background: #ffdf74; }
-#not { margin-top: 10px; min-height: 1.5em; font-size: 14px; color: #466065; }
+#note { margin-top: 10px; min-height: 1.5em; font-size: 14px; color: #466065; }
 
 .cables { grid-column: 1 / -1; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; height: clamp(200px, 22vw, 290px); font: 500 clamp(13px, 1.35vw, 18px)/1 var(--mono); }
 .cables ul { display: grid; grid-template-rows: repeat(3, 1fr); align-items: center; }
@@ -104,7 +104,8 @@ footer a { display: inline-flex; align-items: center; min-height: 44px; }
   .panel ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  nav a:not(.star) { display: none; }
+  nav { gap: 16px; }
+  nav a:not(.star, .lang) { display: none; }
   .ways { grid-template-columns: minmax(0, 1fr); }
   .ways > div { padding-inline: var(--gutter) !important; }
   .cables li { padding: 10px; }
