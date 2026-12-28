@@ -1,6 +1,6 @@
 'use strict';
 
-const REPO = 'erdemsarigh/rproxy-rust';
+const REPO = 'erdemsarigh/rproxy';
 
 // Komut satırı aracının adı veya seçenekleri değişirse yalnızca burası ve
 // index.html ile tr/index.html içindeki #command örneği güncellenir.

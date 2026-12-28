@@ -25,7 +25,7 @@
     <a href="#ways">How it works</a>
     <a href="#setup">Self-host</a>
     <a class="lang" href="tr/" lang="tr" hreflang="tr">Türkçe</a>
-    <a class="star" href="https://github.com/erdemsarigh/rproxy-rust">
+    <a class="star" href="https://github.com/erdemsarigh/rproxy">
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 .8l2.2 4.6 5 .7-3.6 3.5.9 5L8 12.2l-4.5 2.4.9-5L.8 6.1l5-.7z"/></svg>
       GitHub <b data-stars hidden></b>
     </a>
@@ -83,7 +83,7 @@
     <dl>
       <div><dt>Address</dt><dd>As many as you want, like <code>demo.dev.example.com</code>.</dd></div>
       <div><dt>Management</dt><dd>A web panel and a command line.</dd></div>
-      <div><dt>You need</dt><dd>A static IP, a domain and a Linux machine. RProxy is a single file, web panel included.</dd></div>
+      <div><dt>You need</dt><dd>A static IP, a domain and a machine that runs Node.js 22.</dd></div>
     </dl>
     <a class="button" href="#setup">Setup steps</a>
   </div>
@@ -109,29 +109,29 @@
     <li><h3>DNS</h3><p>Add one wildcard A record that points to your static IP: <code>*.dev</code></p></li>
     <li><h3>Router</h3><p>Forward ports 80 and 443 to the server. Do not forward 7080, the management port.</p></li>
     <li><h3>RProxy</h3>
-<pre tabindex="0"><code>git clone https://github.com/erdemsarigh/rproxy-rust
-cd rproxy-rust
-cargo build --release
-./target/release/rproxy init
-./target/release/rproxy serve</code></pre><p>Building needs Rust 1.88 or newer and a C compiler.</p></li>
+<pre tabindex="0"><code>git clone https://github.com/erdemsarigh/rproxy
+cd rproxy
+npm ci --omit=dev
+node bin/rproxy.js init
+node bin/rproxy.js serve</code></pre><p>Needs Node.js 22 or newer.</p></li>
     <li><h3>First address</h3>
-<pre tabindex="0"><code>./target/release/rproxy expose 192.168.1.20:3000 --name demo</code></pre></li>
+<pre tabindex="0"><code>node bin/rproxy.js expose 192.168.1.20:3000 --name demo</code></pre></li>
   </ol>
-  <p>If Caddy already uses port 443, RProxy runs behind it and your existing sites stay up. If not, RProxy listens on 443 itself and gets its certificate through Cloudflare DNS. <a href="https://github.com/erdemsarigh/rproxy-rust#readme">Details are in the README</a> (Turkish).</p>
+  <p>If Caddy already uses port 443, RProxy runs behind it and your existing sites stay up. If not, RProxy listens on 443 itself and gets its certificate through Cloudflare DNS. <a href="https://github.com/erdemsarigh/rproxy#readme">Details are in the README</a> (Turkish).</p>
 </section>
 
 <section class="source">
-  <h2>All the code is on GitHub</h2>
+  <h2>The code is on GitHub</h2>
   <p>RProxy is open source under the MIT license. If it helps you, leave a star.</p>
-  <a class="button" href="https://github.com/erdemsarigh/rproxy-rust">Open on GitHub <span data-stars hidden></span></a>
+  <a class="button" href="https://github.com/erdemsarigh/rproxy">Open on GitHub <span data-stars hidden></span></a>
 </section>
 </main>
 
 <footer>
   <span>© 2026 Erdem Sari</span>
-  <a href="https://github.com/erdemsarigh/rproxy-rust">Source code</a>
-  <a href="https://github.com/erdemsarigh/rproxy-rust/issues">Report a bug</a>
-  <a href="https://github.com/erdemsarigh/rproxy-rust/blob/main/LICENSE">MIT license</a>
+  <a href="https://github.com/erdemsarigh/rproxy">Source code</a>
+  <a href="https://github.com/erdemsarigh/rproxy/issues">Report a bug</a>
+  <a href="https://github.com/erdemsarigh/rproxy/blob/main/LICENSE">MIT license</a>
 </footer>
 
 <script src="site.js"></script>
