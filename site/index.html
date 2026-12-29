@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>RProxy: put your local port on the internet</title>
+<title>RProxy: easy, light localhost tunnel over HTTPS</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Give the app running on your computer a public HTTPS address with one command. RProxy is open source: use it on rproxy.app or run it on your own server.">
+<meta name="description" content="Put localhost online with one command. RProxy is an easy, light, open source tunnel that gives your local app a public HTTPS address. Free, no account needed.">
 <meta name="theme-color" content="#0f5c63">
 <link rel="canonical" href="https://rproxy.app/">
 <link rel="alternate" hreflang="en" href="https://rproxy.app/">
@@ -13,10 +13,64 @@
 <link rel="alternate" type="text/plain" href="https://rproxy.app/llm.txt" title="RProxy for AI agents">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://rproxy.app/">
-<meta property="og:title" content="RProxy: put your local port on the internet">
-<meta property="og:description" content="Give the app running on your computer a public HTTPS address with one command. Open source.">
+<meta property="og:site_name" content="RProxy">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="tr_TR">
+<meta property="og:title" content="RProxy: easy, light localhost tunnel over HTTPS">
+<meta property="og:description" content="Put localhost online with one command. Easy, light and open source. Free, no account needed.">
+<meta property="og:image" content="https://rproxy.app/og-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="RProxy: the easy, light way to put localhost online">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "@id": "https://rproxy.app/#website",
+   "url": "https://rproxy.app/",
+   "name": "RProxy",
+   "inLanguage": [
+    "en",
+    "tr"
+   ]
+  },
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://rproxy.app/#app",
+   "name": "RProxy",
+   "url": "https://rproxy.app/",
+   "description": "Put localhost online with one command. RProxy is an easy, light, open source tunnel that gives your local app a public HTTPS address. Free, no account needed.",
+   "inLanguage": "en",
+   "applicationCategory": "DeveloperApplication",
+   "operatingSystem": "Windows, macOS, Linux",
+   "softwareRequirements": "Node.js 22 or newer",
+   "image": "https://rproxy.app/og-en.png",
+   "isAccessibleForFree": true,
+   "license": "https://github.com/erdemsarigh/rproxy/blob/main/LICENSE",
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "author": {
+    "@type": "Person",
+    "name": "Erdem Sari"
+   },
+   "sameAs": [
+    "https://github.com/erdemsarigh/rproxy",
+    "https://www.npmjs.com/package/rproxy-app"
+   ]
+  }
+ ]
+}
+</script>
 </head>
 <body>
 
@@ -25,6 +79,7 @@
   <nav>
     <a href="#ways">How it works</a>
     <a href="#setup">Self-host</a>
+    <a href="#faq">FAQ</a>
     <a class="lang" href="tr/" lang="tr" hreflang="tr">Türkçe</a>
     <a class="star" href="https://github.com/erdemsarigh/rproxy">
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 .8l2.2 4.6 5 .7-3.6 3.5.9 5L8 12.2l-4.5 2.4.9-5L.8 6.1l5-.7z"/></svg>
@@ -37,8 +92,12 @@
 <main id="top">
 <section class="hero">
   <div class="intro">
-    <h1>Put your local port on the internet</h1>
+    <h1>The easy, light way to put localhost online</h1>
     <p>One command gives the app on your computer an HTTPS address. It works behind a router or firewall, with nothing to set up on either.</p>
+    <ul class="traits">
+      <li><b>Easy</b>One command to start, Ctrl+C to stop.</li>
+      <li><b>Light</b>A package of about 20 KB with one dependency.</li>
+    </ul>
   </div>
 
   <form id="builder" class="builder">
@@ -138,7 +197,7 @@
     <h2>Everything you publish, on one screen</h2>
     <p>The web panel of your own install: enter a target and publish it. Switch one off and its settings stay.</p>
   </div>
-  <img src="panel.png" width="2160" height="822" alt="RProxy web panel: fields for target, subdomain, password and expiry, above three live addresses.">
+  <img src="panel.png" loading="lazy" width="2160" height="822" alt="RProxy web panel: fields for target, subdomain, password and expiry, above three live addresses.">
   <ul>
     <li><b>Time limits</b>Show a client your work and let the address close by itself after 8 hours.</li>
     <li><b>Live status</b>The list shows when an app has stopped answering.</li>
@@ -162,6 +221,18 @@ node bin/rproxy.js serve</code></pre><p>Needs Node.js 22 or newer.</p></li>
 <pre tabindex="0"><code>node bin/rproxy.js expose 192.168.1.20:3000 --name demo</code></pre></li>
   </ol>
   <p>If Caddy already uses port 443, RProxy runs behind it and your existing sites stay up. If not, RProxy listens on 443 itself and gets its certificate through Cloudflare DNS. <a href="https://github.com/erdemsarigh/rproxy#readme">Details are in the README</a>.</p>
+</section>
+
+<section id="faq" class="faq">
+  <h2>Questions about RProxy</h2>
+  <div>
+    <article><h3>How do I expose localhost to the internet?</h3><p>Start your app, then run <code>npx rproxy-app 3000</code> with your own port number. The command prints a public HTTPS address that leads to your app.</p></article>
+    <article><h3>Do I need port forwarding or a static IP?</h3><p>Not on rproxy.app. Your computer opens the connection from the inside, so your router and firewall stay as they are. You need both only if you run RProxy on your own server.</p></article>
+    <article><h3>Can I test Stripe or GitHub webhooks locally?</h3><p>Yes. Use your address as the webhook URL and the calls arrive in your local code. Webhooks do not see the warning page.</p></article>
+    <article><h3>Does it work with Vite, Next.js and WebSockets?</h3><p>Yes, with any app that speaks HTTP, HTTPS or WebSocket. If your dev server says the host is not allowed, add <code>--host-header target</code>.</p></article>
+    <article><h3>How do I keep strangers out?</h3><p>Add <code>--password</code> to the command and visitors have to sign in first. The address closes when you stop the command.</p></article>
+    <article><h3>Can RProxy read my traffic?</h3><p>The service on rproxy.app decrypts traffic in order to route it, so do not send sensitive data through it. For that, run RProxy on your own server.</p></article>
+  </div>
 </section>
 
 <section class="source">

@@ -2,9 +2,9 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>RProxy: yerel portunuzu internete açın</title>
+<title>RProxy: localhost için kolay, hafif HTTPS tüneli</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Bilgisayarınızda çalışan uygulamayı tek komutla HTTPS adresinden yayınlayın. RProxy açık kaynaktır; rproxy.app üzerinden kullanın veya kendi sunucunuza kurun.">
+<meta name="description" content="localhost’u tek komutla internete açın. RProxy, yerel uygulamanıza HTTPS adresi veren kolay, hafif ve açık kaynak bir tüneldir. Ücretsiz, hesap gerekmez.">
 <meta name="theme-color" content="#0f5c63">
 <link rel="canonical" href="https://rproxy.app/tr/">
 <link rel="alternate" hreflang="en" href="https://rproxy.app/">
@@ -13,10 +13,64 @@
 <link rel="alternate" type="text/plain" href="https://rproxy.app/llm.txt" title="RProxy for AI agents">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://rproxy.app/tr/">
-<meta property="og:title" content="RProxy: yerel portunuzu internete açın">
-<meta property="og:description" content="Bilgisayarınızda çalışan uygulamayı tek komutla HTTPS adresinden yayınlayın. Açık kaynak.">
+<meta property="og:site_name" content="RProxy">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="RProxy: localhost için kolay, hafif HTTPS tüneli">
+<meta property="og:description" content="localhost’u tek komutla internete açın. Kolay, hafif ve açık kaynak. Ücretsiz, hesap gerekmez.">
+<meta property="og:image" content="https://rproxy.app/og-tr.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="RProxy: localhost’u internete açmanın kolay ve hafif yolu">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preload" href="../fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../style.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "@id": "https://rproxy.app/#website",
+   "url": "https://rproxy.app/",
+   "name": "RProxy",
+   "inLanguage": [
+    "en",
+    "tr"
+   ]
+  },
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://rproxy.app/#app",
+   "name": "RProxy",
+   "url": "https://rproxy.app/tr/",
+   "description": "localhost’u tek komutla internete açın. RProxy, yerel uygulamanıza HTTPS adresi veren kolay, hafif ve açık kaynak bir tüneldir. Ücretsiz, hesap gerekmez.",
+   "inLanguage": "tr",
+   "applicationCategory": "DeveloperApplication",
+   "operatingSystem": "Windows, macOS, Linux",
+   "softwareRequirements": "Node.js 22 or newer",
+   "image": "https://rproxy.app/og-tr.png",
+   "isAccessibleForFree": true,
+   "license": "https://github.com/erdemsarigh/rproxy/blob/main/LICENSE",
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "author": {
+    "@type": "Person",
+    "name": "Erdem Sari"
+   },
+   "sameAs": [
+    "https://github.com/erdemsarigh/rproxy",
+    "https://www.npmjs.com/package/rproxy-app"
+   ]
+  }
+ ]
+}
+</script>
 </head>
 <body>
 
@@ -25,6 +79,7 @@
   <nav>
     <a href="#ways">Nasıl çalışır</a>
     <a href="#setup">Kurulum</a>
+    <a href="#faq">SSS</a>
     <a class="lang" href="../" lang="en" hreflang="en">English</a>
     <a class="star" href="https://github.com/erdemsarigh/rproxy">
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 .8l2.2 4.6 5 .7-3.6 3.5.9 5L8 12.2l-4.5 2.4.9-5L.8 6.1l5-.7z"/></svg>
@@ -37,8 +92,12 @@
 <main id="top">
 <section class="hero">
   <div class="intro">
-    <h1>Yerel portunuzu internete açın</h1>
+    <h1>localhost’u internete açmanın kolay ve hafif yolu</h1>
     <p>Bilgisayarınızda çalışan uygulama tek komutla bir HTTPS adresi alır. Modem veya güvenlik duvarı arkasında da çalışır, ikisinde de ayar yapmazsınız.</p>
+    <ul class="traits">
+      <li><b>Kolay</b>Tek komutla başlar, Ctrl+C ile durur.</li>
+      <li><b>Hafif</b>Yaklaşık 20 KB’lık, tek bağımlılığı olan bir paket.</li>
+    </ul>
   </div>
 
   <form id="builder" class="builder">
@@ -138,7 +197,7 @@
     <h2>Bütün yayınlarınız tek ekranda</h2>
     <p>Kendi kurulumunuzun arayüzü: hedefi yazın, yayınlayın. Kapattığınız yayının ayarları kalır. Arayüz İngilizcedir.</p>
   </div>
-  <img src="../panel.png" width="2160" height="822" alt="İngilizce RProxy arayüzü: hedef, subdomain, parola ve süre alanları; altında açık üç yayın.">
+  <img src="../panel.png" loading="lazy" width="2160" height="822" alt="İngilizce RProxy arayüzü: hedef, subdomain, parola ve süre alanları; altında açık üç yayın.">
   <ul>
     <li><b>Süreli yayın</b>Müşteriye gösterdiğiniz adres 8 saat sonra kendiliğinden kapanır.</li>
     <li><b>Canlı durum</b>Uygulama yanıt vermiyorsa listede görürsünüz.</li>
@@ -162,6 +221,18 @@ node bin/rproxy.js serve</code></pre><p>Node.js 22 veya üstü gerekir.</p></li>
 <pre tabindex="0"><code>node bin/rproxy.js expose 192.168.1.20:3000 --name demo</code></pre></li>
   </ol>
   <p>443’ü zaten Caddy kullanıyorsa RProxy onun arkasında çalışır, mevcut siteleriniz açık kalır. Kullanmıyorsa RProxy 443’ü kendisi dinler ve sertifikayı Cloudflare DNS ile alır. <a href="https://github.com/erdemsarigh/rproxy#readme">Ayrıntılar README’de</a> (İngilizce).</p>
+</section>
+
+<section id="faq" class="faq">
+  <h2>Sık sorulan sorular</h2>
+  <div>
+    <article><h3>localhost’u internete nasıl açarım?</h3><p>Uygulamanızı başlatın, sonra kendi port numaranızla <code>npx rproxy-app 3000</code> çalıştırın. Komut, uygulamanıza giden herkese açık bir HTTPS adresi yazar.</p></article>
+    <article><h3>Port yönlendirme veya statik IP gerekir mi?</h3><p>rproxy.app’te gerekmez. Bağlantıyı içeriden bilgisayarınız açar, modem ve güvenlik duvarı olduğu gibi kalır. İkisi de yalnızca RProxy’yi kendi sunucunuza kurarsanız gerekir.</p></article>
+    <article><h3>Stripe veya GitHub webhook’larını yerelde deneyebilir miyim?</h3><p>Evet. Adresinizi webhook URL’si olarak girin, çağrılar yerel kodunuza gelir. Webhook’lar uyarı sayfasını görmez.</p></article>
+    <article><h3>Vite, Next.js ve WebSocket ile çalışır mı?</h3><p>Evet; HTTP, HTTPS veya WebSocket konuşan her uygulamayla çalışır. Geliştirme sunucunuz adrese izin vermiyorsa komuta <code>--host-header target</code> ekleyin.</p></article>
+    <article><h3>Yabancıların girmesini nasıl önlerim?</h3><p>Komuta <code>--password</code> ekleyin, ziyaretçiler önce giriş yapsın. Komutu durdurunca adres kapanır.</p></article>
+    <article><h3>RProxy trafiğimi okuyabilir mi?</h3><p>rproxy.app’teki hizmet, trafiği yönlendirmek için şifresini çözer; hassas verileri buradan geçirmeyin. Onlar için RProxy’yi kendi sunucunuza kurun.</p></article>
+  </div>
 </section>
 
 <section class="source">
