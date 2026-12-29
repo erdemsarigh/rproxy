@@ -25,7 +25,7 @@ https:// {
 }
 
 /**
- * Tünel hizmeti: adresler rastgele olduğu için tek bir wildcard sertifika kullanılır. Onu RProxy alır,
+ * Tünel hizmeti: adres sayısı sınırsız olduğu için tek bir wildcard sertifika kullanılır. Onu RProxy alır,
  * Caddy aynı makineden okur; Caddy'ye eklenti gerekmez. Diğer sitelere ve genel ayar bloğuna dokunmaz.
  */
 function tunnelSnippet({ domain, proxy, admin }, site) {
@@ -47,6 +47,14 @@ ${domain} {
 www.${domain} {
 	import rproxy_cert
 	redir https://${domain}{uri} permanent
+}
+
+# RProxy'nin yönetim arayüzü; yönetim parolasıyla açılır. İnternete açmak istemezseniz bu bölümü eklemeyin.
+app.${domain} {
+	import rproxy_cert
+	@local path /api/caddy-cert /api/tls-check
+	respond @local 404
+	reverse_proxy 127.0.0.1:${admin.port}
 }
 
 # Kullanıcıların yayınları ve istemcinin bağlandığı tunnel.${domain}

@@ -29,6 +29,25 @@ test('girişsiz istek reddedilir, oturum çerezi çalışır', async () => {
   assert.equal((await rp.api('GET', '/api/routes', null, { cookie })).status, 401);
 });
 
+test('Caddy üzerinden açılan arayüz', async () => {
+  const https = { 'x-forwarded-proto': 'https' };
+  const from = (ip) => ({ ...https, 'x-forwarded-for': ip });
+  const login = await rp.api('POST', '/api/login', { password: PASSWORD }, from('1.2.3.4'));
+  const setCookie = login.headers.get('set-cookie');
+  assert.match(setCookie, /^__Host-rproxy_session=.* Secure; HttpOnly/);
+  const cookie = setCookie.split(';')[0];
+  assert.equal((await rp.api('GET', '/api/routes', null, { ...https, cookie })).status, 200);
+  // Kardeş adreslerin bırakabileceği öneksiz çerez HTTPS'te geçmez.
+  assert.equal((await rp.api('GET', '/api/routes', null, { ...https, cookie: cookie.replace('__Host-', '') })).status, 401);
+  // Sertifikanın özel anahtarı dışarıdan okunamaz.
+  assert.equal((await rp.api('GET', '/api/caddy-cert', null, from('1.2.3.4'))).status, 403);
+  // Deneme sınırı Caddy'nin değil ziyaretçinin adresine işler.
+  const wrong = { password: 'yanlis' };
+  for (let i = 0; i < 10; i++) assert.equal((await rp.api('POST', '/api/login', wrong, from('6.6.6.6'))).status, 403);
+  assert.equal((await rp.api('POST', '/api/login', wrong, from('6.6.6.6'))).status, 429);
+  assert.equal((await rp.api('POST', '/api/login', wrong, from('1.2.3.4'))).status, 403);
+});
+
 test('JSON olmayan gövde reddedilir', async () => {
   const headers = { authorization: `Bearer ${rp.token}`, 'content-type': 'text/plain' };
   assert.equal((await rp.api('POST', '/api/routes', {}, headers)).status, 415);

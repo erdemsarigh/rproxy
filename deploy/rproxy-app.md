@@ -1,6 +1,6 @@
 # rproxy.app kurulumu
 
-Tanıtım sayfası `rproxy.app`, kullanıcı yayınları `*.rproxy.app`, istemcinin bağlandığı adres `tunnel.rproxy.app`. Mevcut RProxy ve Caddy ile aynı makinede yan yana çalışır: ayrı servis, ayrı klasör, 7081 ve 8089 portları. Node.js 22 veya üstü gerekir.
+Tanıtım sayfası `rproxy.app`, yönetim arayüzü `app.rproxy.app`, kullanıcı yayınları `*.rproxy.app`, istemcinin bağlandığı adres `tunnel.rproxy.app`. Mevcut RProxy ve Caddy ile aynı makinede yan yana çalışır: ayrı servis, ayrı klasör, 7081 ve 8089 portları. Node.js 22 veya üstü gerekir.
 
 ## 1. DNS (Cloudflare)
 

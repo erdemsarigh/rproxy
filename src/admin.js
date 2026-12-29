@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { Cloudflare } from './cloudflare.js';
 import { checkWildcard } from './dns-check.js';
 import { HealthChecker } from './health.js';
-import { networkMatcher, normalizeIp } from './networks.js';
+import { networkMatcher, normalizeIp, resolveClient } from './networks.js';
 import { HOP_HEADER } from './proxy.js';
 import { FailureLimiter, checkAdminPassword, randomToken, verifyPassword } from './secrets.js';
 import { isExpired } from './store.js';
@@ -25,11 +25,15 @@ const SECURITY_HEADERS = {
   'cache-control': 'no-store',
 };
 const SESSION_TTL_MS = 7 * 24 * 3600_000;
-const SESSION_COOKIE = 'rproxy_session';
+// HTTPS'te "__Host-" öneki kullanılır: aynı alan altındaki bir kullanıcı yayını (*.rproxy.app) bu çerezi bırakamaz veya ezemez.
+const sessionCookie = (req) => (isHttps(req) ? '__Host-rproxy_session' : 'rproxy_session');
+/** Öndeki Caddy veya RProxy arayüzü HTTPS ile mi sunuyor? */
+const isHttps = (req) => req.headers['x-forwarded-proto'] === 'https';
 
 /** Yönetim arayüzü ve API. İnternete açık proxy'den ayrı bir portta çalışır. */
 export function createAdmin({ config, store, proxy, certs, members, tunnels }) {
   const allowed = networkMatcher(config.admin.allowedNetworks);
+  const isTrusted = networkMatcher(config.proxy.trustedProxies);
   const limiter = new FailureLimiter();
   const health = new HealthChecker();
   const sessions = new Map();
@@ -51,22 +55,21 @@ export function createAdmin({ config, store, proxy, certs, members, tunnels }) {
   function credential(req) {
     const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
     if (bearer) return store.hasToken(bearer) ? { token: bearer } : null;
-    const cookie = new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([\\w-]+)`).exec(req.headers.cookie ?? '')?.[1];
+    const cookie = new RegExp(`(?:^|;\\s*)${sessionCookie(req)}=([\\w-]+)`).exec(req.headers.cookie ?? '')?.[1];
     if (!cookie || !((sessions.get(cookie) ?? 0) > Date.now())) return null;
     return { session: cookie };
   }
 
   async function checkPassword(ip, password) {
     if (limiter.blocked(ip)) throw new UserError('Çok fazla hatalı deneme. Birkaç dakika sonra tekrar deneyin.', 429);
-    if (!(await verifyPassword(String(password ?? ''), store.state.passwordHash))) {
-      limiter.fail(ip);
-      throw new UserError('Parola hatalı.', 403);
-    }
+    // Eşzamanlı denemeler sınırı aşamasın diye deneme baştan hatalı sayılır, doğruysa silinir.
+    limiter.fail(ip);
+    if (!(await verifyPassword(String(password ?? ''), store.state.passwordHash))) throw new UserError('Parola hatalı.', 403);
     limiter.clear(ip);
   }
 
-  const cookieHeader = (value, maxAge) =>
-    `${SESSION_COOKIE}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Strict`;
+  const cookieHeader = (req, value, maxAge) =>
+    `${sessionCookie(req)}=${value}; Path=/; Max-Age=${maxAge};${isHttps(req) ? ' Secure;' : ''} HttpOnly; SameSite=Strict`;
 
   const describeMember = (member) => {
     const { keyHash, ...rest } = member;
@@ -108,7 +111,7 @@ export function createAdmin({ config, store, proxy, certs, members, tunnels }) {
       for (const [key, expires] of sessions) if (expires < Date.now()) sessions.delete(key);
       const session = randomToken();
       sessions.set(session, Date.now() + SESSION_TTL_MS);
-      res.setHeader('set-cookie', cookieHeader(session, SESSION_TTL_MS / 1000));
+      res.setHeader('set-cookie', cookieHeader(res.req, session, SESSION_TTL_MS / 1000));
       return { ok: true };
     },
   };
@@ -117,7 +120,7 @@ export function createAdmin({ config, store, proxy, certs, members, tunnels }) {
     'POST /api/logout': ({ who, res }) => {
       if (who.token) store.removeToken(who.token);
       else sessions.delete(who.session);
-      res.setHeader('set-cookie', cookieHeader('', 0));
+      res.setHeader('set-cookie', cookieHeader(res.req, '', 0));
       return { ok: true };
     },
     'POST /api/password': async ({ body, ip, res }) => {
@@ -125,7 +128,7 @@ export function createAdmin({ config, store, proxy, certs, members, tunnels }) {
       await checkPassword(ip, body.current);
       await store.setPassword(body.next);
       sessions.clear();
-      res.setHeader('set-cookie', cookieHeader('', 0));
+      res.setHeader('set-cookie', cookieHeader(res.req, '', 0));
       return { ok: true };
     },
     'GET /api/status': () => ({
@@ -226,6 +229,8 @@ export function createAdmin({ config, store, proxy, certs, members, tunnels }) {
       if (!allowed(remote) || (proxied && !config.admin.allowPublic)) {
         throw new UserError('Yönetim arayüzü yalnızca yerel ağdan kullanılabilir.', 403);
       }
+      // Arayüz Caddy'den yayınlanıyorsa (app.<alan>) bağlantı aynı makineden gelir, ziyaretçi bu başlıktadır.
+      const forwarded = req.headers['x-forwarded-for'];
       const url = new URL(req.url, 'http://admin');
       if (req.method === 'GET' && FILES[url.pathname]) {
         const [file, type] = FILES[url.pathname];
@@ -240,8 +245,8 @@ export function createAdmin({ config, store, proxy, certs, members, tunnels }) {
         query: url.searchParams,
         key: keyed && decodeKey(keyed[2]),
         remote,
-        proxied,
-        ip: proxied ? String(req.headers['x-real-ip']) : remote,
+        proxied: proxied || forwarded !== undefined,
+        ip: proxied ? String(req.headers['x-real-ip']) : resolveClient(remote, forwarded, isTrusted).ip,
         who: credential(req),
       };
       if (!Object.hasOwn(open, name) && !context.who) throw new UserError('Giriş gerekli.', 401);
