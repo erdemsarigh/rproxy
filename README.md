@@ -14,9 +14,22 @@ $ rproxy expose 192.168.1.20:3000 --name demo
 
 ![The RProxy web panel, with a form to publish a target and a list of published apps](site/panel.png)
 
-**No server of your own?** [rproxy.app](https://rproxy.app) is a separate hosted service that gives a port on your computer a public HTTPS address. See the site for how to use it and the limits of the free plan. This repository is the self-hosted version and does not depend on it.
+**No server of your own?** Use the [hosted service](#hosted-service-rproxyapp) at [rproxy.app](https://rproxy.app): `npx rproxy-app 3000`
 
-**Contents:** [Features](#features) · [Requirements](#requirements) · [Choose a mode](#choose-a-mode) · [Installation](#installation) · [Usage](#usage) · [CLI reference](#cli-reference) · [HTTP API](#http-api) · [Configuration](#configuration) · [Security](#security) · [Limitations](#limitations) · [Troubleshooting](#troubleshooting) · [Development](#development)
+**Contents:** [Hosted service](#hosted-service-rproxyapp) · [Features](#features) · [Requirements](#requirements) · [Choose a mode](#choose-a-mode) · [Installation](#installation) · [Usage](#usage) · [CLI reference](#cli-reference) · [HTTP API](#http-api) · [Configuration](#configuration) · [Security](#security) · [Limitations](#limitations) · [Troubleshooting](#troubleshooting) · [Development](#development)
+
+## Hosted service (rproxy.app)
+
+[rproxy.app](https://rproxy.app) gives a port on your computer a public HTTPS address, with no server, domain or account of your own. It is a separate service, and the rest of this README is about the self-hosted version.
+
+```bash
+npx rproxy-app 3000
+
+# Ask visitors for a password
+npx rproxy-app 3000 --user guest --password secret123
+```
+
+The address is assigned to your computer and stays the same each time. The free plan allows 3 tunnels at once, 20,000 requests and 1 GB of data a month, and shows browser visitors a warning page first. Choosing the name is for paid members. All options are on the [npm page](https://www.npmjs.com/package/rproxy-app).
 
 ## Features
 
