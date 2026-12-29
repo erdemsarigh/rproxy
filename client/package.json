@@ -1,15 +1,22 @@
 {
   "name": "rproxy-app",
   "version": "0.1.0",
+  "private": true,
   "description": "Expose a local port to the internet over HTTPS, with an optional username and password",
   "type": "module",
   "bin": { "rproxy-app": "bin/rproxy-app.js" },
   "exports": "./src/tunnel.js",
   "files": ["bin", "src"],
+  "scripts": {
+    "build": "node build.js",
+    "release": "node build.js && npm publish ./dist",
+    "prepublishOnly": "echo 'Kaynak yayınlanmaz; karartılmış paket için: npm run release' && exit 1"
+  },
   "engines": { "node": ">=22" },
   "license": "MIT",
   "author": "Erdem Sari",
   "homepage": "https://rproxy.app",
   "repository": { "type": "git", "url": "git+https://github.com/erdemsarigh/rproxy.git", "directory": "client" },
-  "keywords": ["tunnel", "localhost", "expose", "reverse-proxy", "https", "webhook"]
+  "keywords": ["tunnel", "localhost", "expose", "reverse-proxy", "https", "webhook"],
+  "devDependencies": { "javascript-obfuscator": "5.12.3" }
 }

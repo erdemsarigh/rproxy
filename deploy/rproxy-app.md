@@ -47,7 +47,7 @@ Paralı üyelik bitince üyenin adlı yayınları kapanır, adı 30 gün daha ba
 ## 5. npm paketi
 
 ```bash
-cd client && npm login && npm publish
+cd client && npm ci && npm login && npm run release   # yalnızca obfuscation'dan geçmiş client/dist yayınlanır
 ```
 
 ## Bilmeniz gerekenler

@@ -6,9 +6,12 @@ import net from 'node:net';
 import { after, before, test } from 'node:test';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { Tunnel, getAccount, openTunnel } from '../client/src/tunnel.js';
-import { parseTarget } from '../client/src/cli.js';
 import { DOMAIN, basic, echo, request, startApp, startRProxy } from './helpers.js';
+
+// RPROXY_CLIENT=client/dist ile, npm'e giden derlenmiş paket sınanır.
+const CLIENT = new URL(`../${process.env.RPROXY_CLIENT || 'client'}/`, import.meta.url);
+const { Tunnel, getAccount, openTunnel } = await import(new URL('src/tunnel.js', CLIENT));
+const { parseTarget } = await import(new URL('src/cli.js', CLIENT));
 
 const BIG = crypto.randomBytes(5 * 1024 * 1024);
 // Node'un test koşucusu, alt süreç çıktısı sonuçlarla karışınca ara sıra çöküyor ("Unable to deserialize").
@@ -244,7 +247,7 @@ test('sertifika uç noktası ve kapalı tünel', async () => {
 });
 
 test('öldürülen istemcinin adı hemen boşalır', async () => {
-  const child = spawn(process.execPath, [new URL('../client/bin/rproxy-app.js', import.meta.url).pathname, String(app.port)], {
+  const child = spawn(process.execPath, [new URL('bin/rproxy-app.js', CLIENT).pathname, String(app.port)], {
     env: { ...process.env, RPROXY_SERVER: server, RPROXY_KEY: '' },
   });
   while (!rp.tunnels.active.size) await sleep(10);

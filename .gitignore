@@ -1,3 +1,4 @@
 node_modules/
 .rproxy/
 *.log
+client/dist/
