@@ -27,6 +27,7 @@ section { padding: clamp(48px, 7vw, 96px) var(--gutter); }
 
 header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px var(--gutter); background: var(--teal); color: #fff; }
 header a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.logo, nav, nav a { flex: none; }
 .logo { gap: 10px; font-size: 21px; font-weight: 800; }
 .logo img { border-radius: 8px; box-shadow: 0 0 0 1.5px #ffffff80; }
 nav { display: flex; align-items: center; gap: 28px; font-size: 16px; }
@@ -34,6 +35,7 @@ nav a:not(.star):hover { text-decoration: underline; }
 .star { gap: 8px; padding: 0 16px; border-radius: 8px; background: var(--deep); font-weight: 650; }
 .star svg { color: var(--cable); }
 .star:hover { background: #052f34; }
+nav .account { padding: 0 16px; border-radius: 8px; background: var(--cable); color: #10282c; font-weight: 700; white-space: nowrap; }
 
 .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(28px, 4vw, 56px); align-items: center; padding-block: clamp(28px, 4vw, 56px) clamp(40px, 5vw, 72px); background: var(--teal); color: #fff; }
 .intro p { margin-top: 20px; max-width: 34em; font-size: 19px; color: #dcebec; }
@@ -131,9 +133,12 @@ footer a { display: inline-flex; align-items: center; min-height: 44px; }
   .hero, .setup ol { grid-template-columns: minmax(0, 1fr); }
   .panel ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 860px) { nav a:not(.star, .lang, .account) { display: none; } }
 @media (max-width: 640px) {
-  nav { gap: 16px; }
-  nav a:not(.star, .lang) { display: none; }
+  header { gap: 8px; }
+  .logo { gap: 8px; font-size: 19px; }
+  nav { gap: 12px; font-size: 15px; }
+  nav .star, nav .account { padding: 0 12px; }
   .ways { grid-template-columns: minmax(0, 1fr); }
   .ways > div { padding-inline: var(--gutter) !important; }
   .scene, .uses { grid-template-columns: minmax(0, 1fr); }
@@ -146,10 +151,5 @@ footer a { display: inline-flex; align-items: center; min-height: 44px; }
   .panel img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: left; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-@media (max-width: 380px) {
-  header { gap: 8px; }
-  nav { gap: 10px; }
-  .logo { gap: 8px; font-size: 19px; }
-  .star { gap: 6px; padding: 0 10px; }
-  .star svg { display: none; }
-}
+@media (max-width: 520px) { header .star { display: none; } }
+@media (max-width: 350px) { .logo img { display: none; } }

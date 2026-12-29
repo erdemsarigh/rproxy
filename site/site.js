@@ -13,7 +13,7 @@ const TEXT = {
     userNeedsPassword: 'Add a password to go with the username.',
     shortPassword: 'Password must be at least 6 characters.',
     name: 'A name can only use a-z, 0-9 and hyphens.',
-    paidName: (login) => `Choosing a name is for paid members. First run: ${login}`,
+    nameNeeds: (login) => `A name needs a free account. Sign up, then run once: ${login}`,
     key: '<key>',
     copied: 'Copied. Paste it into your terminal.',
     selected: 'Command selected, ready to copy.',
@@ -24,7 +24,7 @@ const TEXT = {
     userNeedsPassword: 'Kullanıcı adı için parola da yazın.',
     shortPassword: 'Parola en az 6 karakter olmalı.',
     name: 'Ad yalnızca a-z, 0-9 ve tire içerebilir.',
-    paidName: (login) => `Ad seçmek ücretli üyelere özel. Önce: ${login}`,
+    nameNeeds: (login) => `Ad seçmek için ücretsiz üye olun, sonra bir kez çalıştırın: ${login}`,
     key: '<anahtar>',
     copied: 'Kopyalandı. Terminale yapıştırıp çalıştırın.',
     selected: 'Komut seçildi, kopyalayabilirsiniz.',
@@ -66,7 +66,7 @@ function buildCommand() {
 function render() {
   const { command, error, port, user, password, name } = buildCommand();
   $('command').textContent = command;
-  $('note').textContent = error || (name ? text.paidName(`${CLI.run} login ${text.key}`) : DEFAULT_NOTE);
+  $('note').textContent = error || (name ? text.nameNeeds(`${CLI.run} login ${text.key}`) : DEFAULT_NOTE);
   $('cable-port').textContent = port || '3000';
   $('cable-name').textContent = (!error && name) || EXAMPLE_NAME;
   if (error) return;
@@ -76,7 +76,6 @@ function render() {
   $('run-port').textContent = port;
   $('run-name').textContent = $('phone-name').textContent = name || FREE_NAME;
   $('run-access').textContent = password ? `  Visitors need the password. Username: ${user || 'dev'}` : OPEN_ACCESS;
-  $('run-plan').hidden = Boolean(name);
 }
 
 $('builder').addEventListener('input', render);
