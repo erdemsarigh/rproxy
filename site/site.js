@@ -38,7 +38,7 @@ const $ = (id) => document.getElementById(id);
 
 // --- Komut hazırlama ---
 
-const RANDOM_NAME = $('cable-name').textContent;
+const ASSIGNED_NAME = $('cable-name').textContent;
 const DEFAULT_NOTE = $('note').textContent;
 const quote = (value) => (/^[\w.@:-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`);
 
@@ -66,7 +66,7 @@ function render() {
   $('command').textContent = command;
   $('note').textContent = error || (name ? text.paidName(`${CLI.run} login ${text.key}`) : DEFAULT_NOTE);
   $('cable-port').textContent = port || '3000';
-  $('cable-name').textContent = (!error && name) || RANDOM_NAME;
+  $('cable-name').textContent = (!error && name) || ASSIGNED_NAME;
 }
 
 $('builder').addEventListener('input', render);

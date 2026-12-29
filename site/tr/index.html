@@ -44,7 +44,7 @@
       <label>Port <input id="port" inputmode="numeric" value="3000" maxlength="5" autocomplete="off"></label>
       <label>Kullanıcı adı <input id="user" placeholder="isteğe bağlı" autocomplete="off" spellcheck="false"></label>
       <label>Parola <input id="password" placeholder="isteğe bağlı" autocomplete="off" spellcheck="false"></label>
-      <label>Ad (ücretli üyelik) <input id="name" placeholder="rastgele" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+      <label>Ad (ücretli üyelik) <input id="name" placeholder="atanır" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
     </div>
     <div class="command">
       <code id="command">npx rproxy-app 3000</code>
@@ -71,7 +71,7 @@
     <h2>rproxy.app üzerinden</h2>
     <p>Kurulum ve hesap gerekmez. Komutu çalıştırın, size verilen adresi paylaşın. Komutu durdurduğunuzda adres kapanır.</p>
     <dl>
-      <div><dt>Adres</dt><dd>Boşta olan rastgele bir ad verilir. Komutu her başlattığınızda değişir.</dd></div>
+      <div><dt>Adres</dt><dd>Bilgisayarınıza bir adres atanır; komutu her çalıştırdığınızda aynı kalır.</dd></div>
       <div><dt>Kendi adınız</dt><dd>Adı seçmek ücretli üyelere özeldir: <code>adiniz.rproxy.app</code></dd></div>
       <div><dt>Erişim</dt><dd>Kullanıcı adı ve parola isteğe bağlı. Vermezseniz adresi bilen herkes açabilir.</dd></div>
     </dl>
@@ -87,6 +87,16 @@
     </dl>
     <a class="button" href="#setup">Kurulum adımları</a>
   </div>
+</section>
+
+<section class="plan">
+  <h2>rproxy.app ücretsiz plan</h2>
+  <ul>
+    <li><b>3</b>aynı anda açık adres</li>
+    <li><b>20.000</b>aylık istek</li>
+    <li><b>1 GB</b>aylık veri, gelen ve giden</li>
+  </ul>
+  <p>Sınırlar ayın 1’inde yenilenir. Sınıra ulaşınca adresiniz o güne kadar kapanır, ek ücret çıkmaz. Ücretsiz bir adresi tarayıcıda açanlar 7 günde bir önce bir uyarı sayfası görür. API çağrıları ve webhook’lar doğrudan geçer.</p>
 </section>
 
 <section class="panel">

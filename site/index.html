@@ -44,7 +44,7 @@
       <label>Port <input id="port" inputmode="numeric" value="3000" maxlength="5" autocomplete="off"></label>
       <label>Username <input id="user" placeholder="optional" autocomplete="off" spellcheck="false"></label>
       <label>Password <input id="password" placeholder="optional" autocomplete="off" spellcheck="false"></label>
-      <label>Name (paid members) <input id="name" placeholder="random" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+      <label>Name (paid members) <input id="name" placeholder="assigned" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
     </div>
     <div class="command">
       <code id="command">npx rproxy-app 3000</code>
@@ -71,7 +71,7 @@
     <h2>On rproxy.app</h2>
     <p>No setup, no account. Run the command and share the address you get. Stop the command and the address closes.</p>
     <dl>
-      <div><dt>Address</dt><dd>You get a random free name. It changes each time you start the command.</dd></div>
+      <div><dt>Address</dt><dd>Your computer is assigned one, and it stays the same every time you run the command.</dd></div>
       <div><dt>Your own name</dt><dd>Choosing the name is for paid members: <code>yourname.rproxy.app</code></dd></div>
       <div><dt>Access</dt><dd>Username and password are optional. Without them, anyone who has the address can open it.</dd></div>
     </dl>
@@ -87,6 +87,16 @@
     </dl>
     <a class="button" href="#setup">Setup steps</a>
   </div>
+</section>
+
+<section class="plan">
+  <h2>Free plan on rproxy.app</h2>
+  <ul>
+    <li><b>3</b>addresses open at once</li>
+    <li><b>20,000</b>requests a month</li>
+    <li><b>1 GB</b>of data a month, in and out</li>
+  </ul>
+  <p>Limits reset on the 1st. When you reach one, your address closes until then; there are no extra charges. People who open a free address in a browser see a warning page first, once every 7 days. API calls and webhooks go straight through.</p>
 </section>
 
 <section class="panel">
