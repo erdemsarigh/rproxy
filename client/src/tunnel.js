@@ -37,7 +37,9 @@ export class TunnelError extends Error {
  *   console.log(tunnel.url);
  *   tunnel.close();
  *
- * Seçenekler: port, host ("localhost"), protocol ("http" | "https"), name, key, username, password,
+ * Aynı "device" değeriyle (16-64 karakter: harf, rakam, - ve _) hep aynı adres verilir; verilmezse adres her süreçte değişir.
+ *
+ * Seçenekler: port, host ("localhost"), protocol ("http" | "https"), name, key, device, username, password,
  * hostHeader ("preserve" | "target"), server.
  */
 export async function openTunnel(options) {
@@ -46,9 +48,9 @@ export async function openTunnel(options) {
   return tunnel;
 }
 
-/** Olaylar: "connected" ({url}), "disconnected", "connection" (ziyaretçi bağlantısı), "local-error" (Error), "closed" (TunnelError | null). */
+/** Olaylar: "connected" ({url, plan}), "disconnected", "connection" (ziyaretçi bağlantısı), "local-error" (Error), "closed" (TunnelError | null). */
 export class Tunnel extends EventEmitter {
-  constructor({ port, host = 'localhost', protocol = 'http', name, key, username, password, hostHeader, server = DEFAULT_SERVER }) {
+  constructor({ port, host = 'localhost', protocol = 'http', name, key, device, username, password, hostHeader, server = DEFAULT_SERVER }) {
     super();
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new TunnelError('bad_port', `Invalid port: ${port}`);
     if (password !== undefined && String(password).length < 6) throw new TunnelError('short_password', 'Password must be at least 6 characters');
@@ -59,7 +61,7 @@ export class Tunnel extends EventEmitter {
     this.key = key;
     this.credentials = password === undefined ? null : { username: username ?? 'dev', password: String(password) };
     // nonce süreç boyunca sabit: yeniden bağlanınca aynı adresi almamızı sağlar.
-    this.options = { version: VERSION, nonce: crypto.randomBytes(24).toString('base64url'), port, name, hostHeader };
+    this.options = { version: VERSION, nonce: crypto.randomBytes(24).toString('base64url'), port, name, hostHeader, device };
     this.url = null;
     this.closed = false;
   }
@@ -91,7 +93,7 @@ export class Tunnel extends EventEmitter {
     this.url = info.url;
     this.options.resume = { subdomain: info.subdomain, token: info.resume };
     this.#serve(socket);
-    this.emit('connected', { url: info.url });
+    this.emit('connected', { url: info.url, plan: info.plan });
   }
 
   /** Bağlantıyı biz açtık ama HTTP/2'de sunucu tarafıyız: ziyaretçi akışlarını karşı taraf başlatır. */
@@ -189,7 +191,7 @@ export class Tunnel extends EventEmitter {
   }
 }
 
-/** Üyelik anahtarını sorgular: { email, paid, paidUntil, names }. */
+/** Üyelik anahtarını sorgular: { email, paid, paidUntil, names, plan }. */
 export async function getAccount(key, server = DEFAULT_SERVER) {
   let response;
   try {

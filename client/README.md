@@ -10,7 +10,7 @@ npx rproxy-app 3000
   https://k7m2x9qahd.rproxy.app  ->  http://localhost:3000
 ```
 
-The address is random and lasts as long as the command runs. WebSockets work, and your app only needs to listen on `localhost`.
+The address is assigned to your computer and stays the same every time you run the command. WebSockets work, and your app only needs to listen on `localhost`.
 
 ## Options
 
@@ -32,6 +32,14 @@ npx rproxy-app 3000 --name demo
 Set `RPROXY_PASSWORD` or `RPROXY_KEY` to keep them out of your shell history. Messages are shown in Turkish when your system language is Turkish.
 
 Without a password, anyone who has the address can open your app. The server decrypts traffic to route it, so use your own server for sensitive data.
+
+## Free plan
+
+- 3 tunnels at once
+- 20,000 requests and 1 GB of data (both directions) per month, reset on the 1st
+- People opening the address in a browser first see a warning page, once every 7 days. API calls, webhooks and WebSockets do not. To skip it from code, send the header `rproxy-skip-browser-warning` with any value.
+
+There is no overage: when a limit is reached, the tunnel closes until the next month. Without an account, usage is counted per computer and per IP address. Paid members choose the name and have none of these limits.
 
 ## From code
 

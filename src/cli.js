@@ -451,8 +451,9 @@ async function tunnel({ values, positionals: [action, what] }) {
     const tunnels = await api('GET', '/api/tunnels');
     if (values.json) return console.log(JSON.stringify(tunnels, null, 2));
     if (!tunnels.length) return console.log('Açık tünel yok.');
-    return printTable(['ADRES', 'ÜYE', 'IP', 'PAROLA', 'İSTEK', 'AÇILIŞ'], tunnels.map((t) => [
-      t.url, t.member ?? '-', t.ip, t.auth ? t.auth.username : '-', String(t.requests), new Date(t.openedAt).toLocaleString('tr-TR'),
+    return printTable(['ADRES', 'ÜYE', 'IP', 'PAROLA', 'İSTEK', 'BU AY', 'AÇILIŞ'], tunnels.map((t) => [
+      t.url, t.member ?? '-', t.ip, t.auth ? t.auth.username : '-', String(t.requests),
+      `${t.usage.requests} istek, ${Math.floor(t.usage.bytes / 2 ** 20)} MB`, new Date(t.openedAt).toLocaleString('tr-TR'),
     ]));
   }
   if (action === 'blocked') return console.log((await api('GET', '/api/blocked')).join('\n') || 'Engelli adres yok.');

@@ -79,6 +79,7 @@ export function createAdmin({ config, store, proxy, certs, members, tunnels }) {
     auth: route.auth && { username: route.auth.username },
     member: members.byId(memberId)?.email ?? null,
     named,
+    usage: route.meter.describe(),
     ip,
     openedAt,
     requests: proxy.stats.get(route.id)?.requests ?? 0,
@@ -183,12 +184,12 @@ export function createAdmin({ config, store, proxy, certs, members, tunnels }) {
       },
       'PATCH /api/members/:key': ({ key: id, body }) => {
         const { member, key } = members.update(id, body);
-        tunnels.recheckMembers();
+        tunnels.recheck();
         return { ...describeMember(member), key };
       },
       'DELETE /api/members/:key': ({ key }) => {
         const member = members.remove(key);
-        tunnels.recheckMembers();
+        tunnels.recheck();
         return { email: member.email };
       },
       'DELETE /api/names/:key': ({ key }) => {

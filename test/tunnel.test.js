@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -21,9 +24,11 @@ let app;
 let front;
 let server;
 const opened = [];
+// İstemci cihaz kimliğini buraya yazar; geliştiricinin kendi ayarına dokunulmaz.
+const configHome = fs.mkdtempSync(path.join(os.tmpdir(), 'rproxy-app-'));
 
 before(async () => {
-  rp = await startRProxy({ tunnel: { enabled: true, maxPerIp: 4, maxNames: 2 } });
+  rp = await startRProxy({ tunnel: { enabled: true, freeTunnels: 4, maxNames: 2 } });
   app = await startApp(async (req, res) => {
     if (req.url === '/big') return res.end(BIG);
     if (req.url === '/stream') return res.write('ilk');
@@ -80,6 +85,7 @@ after(async () => {
   for (const t of opened) t.close();
   await rp.stop();
   await app.stop();
+  fs.rmSync(configHome, { recursive: true });
   front.close();
   front.closeAllConnections();
 });
@@ -96,7 +102,7 @@ async function closeAll() {
 }
 const rejects = (promise, code) => assert.rejects(promise, (err) => err.code === code || assert.fail(`${err.code}: ${err.message}`));
 
-test('üyeliksiz tünel rastgele adreste yayınlanır', async () => {
+test('üyeliksiz tünel atanan adreste yayınlanır', async () => {
   const tunnel = await open();
   assert.match(tunnel.url, /^https:\/\/[a-z][a-z2-9]{9}\.dev\.example\.com$/);
   const seen = JSON.parse((await rp.request(sub(tunnel), { method: 'POST', path: '/a?b=1', body: 'merhaba', headers: { 'x-forwarded-for': '1.2.3.4' } })).body);
@@ -235,6 +241,66 @@ test('sahte sürdürme anahtarı başkasının adresini vermez', async () => {
   await closeAll();
 });
 
+test('cihaza atanan adresler değişmez', async () => {
+  const device = 'cihaz-kimligi-aaaa';
+  const names = [sub(await open({ device })), sub(await open({ device }))];
+  assert.notEqual(names[0], names[1]);
+  assert.ok(!names.includes(sub(await open({ device: 'cihaz-kimligi-bbbb' }))));
+  await closeAll();
+  assert.equal(sub(await open({ device })), names[0]);
+  await closeAll();
+});
+
+test('aylık istek ve veri sınırı', async () => {
+  const limited = async (tunnel, run) => {
+    const own = await startRProxy({ tunnel: { enabled: true, ...tunnel } });
+    const saved = rp;
+    rp = own;
+    try {
+      await run();
+    } finally {
+      await closeAll();
+      rp = saved;
+      await own.stop();
+    }
+  };
+  await limited({ freeRequests: 3 }, async () => {
+    const tunnel = await openTunnel({ port: app.port, server, device: 'cihaz-kimligi-aaaa' });
+    const ended = once(tunnel, 'closed');
+    for (const status of [200, 200, 200, 403]) assert.equal((await rp.request(sub(tunnel))).status, status);
+    assert.equal((await ended)[0].code, 'quota_exceeded');
+    // Yeni kimlik aynı IP'den yeni hak vermez.
+    await rejects(open({ device: 'cihaz-kimligi-bbbb' }), 'quota_exceeded');
+    // Paralı üyede sınır yok; hakkı bitince ücretsiz plana iner.
+    const { key } = (await rp.api('POST', '/api/members', { email: 'paid@example.com', paid: true })).body;
+    const member = await open({ key });
+    for (let i = 0; i < 5; i++) assert.equal((await rp.request(sub(member))).status, 200);
+    const over = once(member, 'closed');
+    await rp.api('PATCH', '/api/members/paid@example.com', { paid: false });
+    assert.equal((await over)[0].code, 'quota_exceeded');
+  });
+  await limited({ freeBytes: 1_000_000 }, async () => {
+    const tunnel = await open();
+    const ended = once(tunnel, 'closed');
+    await fetchBuffer(sub(tunnel), '/big');
+    assert.equal((await rp.request(sub(tunnel))).status, 403);
+    assert.equal((await ended)[0].code, 'quota_exceeded');
+  });
+});
+
+test('tarayıcıya uyarı sayfası', async () => {
+  const name = sub(await open());
+  const browser = { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) Chrome/140', accept: 'text/html,*/*' };
+  const get = async (headers) => (await rp.request(name, { headers })).body;
+  assert.match(await get({ ...browser, 'accept-language': 'tr-TR,en' }), /Siteye git/);
+  assert.match(await get(browser), /Visit site/);
+  for (const extra of [{ 'user-agent': 'curl/8' }, { 'sec-fetch-mode': 'cors' }, { 'rproxy-skip-browser-warning': '1' }]) {
+    assert.equal(JSON.parse(await get({ ...browser, ...extra })).url, '/');
+  }
+  assert.equal(JSON.parse(await get({ ...browser, cookie: 'a=1; __Host-rproxy-visit=1' })).headers.cookie, 'a=1');
+  await closeAll();
+});
+
 test('sertifika uç noktası ve kapalı tünel', async () => {
   assert.equal((await fetch(`http://127.0.0.1:${rp.ports.admin}/api/caddy-cert`)).status, 204);
   const proxied = await fetch(`http://127.0.0.1:${rp.ports.admin}/api/caddy-cert`, { headers: { 'x-rproxy-hop': '1' } });
@@ -248,7 +314,7 @@ test('sertifika uç noktası ve kapalı tünel', async () => {
 
 test('öldürülen istemcinin adı hemen boşalır', async () => {
   const child = spawn(process.execPath, [new URL('bin/rproxy-app.js', CLIENT).pathname, String(app.port)], {
-    env: { ...process.env, RPROXY_SERVER: server, RPROXY_KEY: '' },
+    env: { ...process.env, RPROXY_SERVER: server, RPROXY_KEY: '', XDG_CONFIG_HOME: configHome },
   });
   while (!rp.tunnels.active.size) await sleep(10);
   const [name] = rp.tunnels.active.keys();

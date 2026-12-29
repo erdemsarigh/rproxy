@@ -89,12 +89,14 @@ Vite "This host is not allowed" derse: `rproxy update demo --host-header target`
 `client/` klasöründeki npm paketi, modem veya sunucu ayarı gerektirmeden yerel bir portu açar. Uygulama yalnızca `localhost` dinlese de çalışır, WebSocket geçer.
 
 ```bash
-npx rproxy-app 3000                                  # rastgele adres
+npx rproxy-app 3000                                  # size atanan adres
 npx rproxy-app 3000 --user erdem --password gizli123 # ziyaretçiden parola ister
 npx rproxy-app 3000 --name demo                      # https://demo.rproxy.app, paralı üyeler
 ```
 
 İstemci sunucuya dışarıya doğru tek bir HTTPS bağlantısı açar, ziyaretçi istekleri bu bağlantıdan gelir. Sunucu tarafı `rproxy init --tunnel` ile kurulur; adım adım: [deploy/rproxy-app.md](deploy/rproxy-app.md). Üyeler `rproxy member`, açık tüneller `rproxy tunnel` ile yönetilir.
+
+Ücretsiz planda (üyeliksiz veya parasız üye) aynı anda 3 tünel, ayda 20.000 istek ve 1 GB sınırı vardır; sınır dolunca tünel kapanır. Tarayıcıyla gelen ziyaretçi önce bir uyarı sayfası görür. Kullanım `usage.json` dosyasında, cihaz ve IP'nin yalnızca özetiyle tutulur ve ayın 1'inde (UTC) sıfırlanır. Sınırlar `config.json` içindeki `tunnel` bölümündedir.
 
 ## Güvenlik
 

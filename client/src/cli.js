@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -54,11 +55,11 @@ async function publish(text, values) {
   }
 
   const tunnel = new Tunnel({
-    ...target, name: values.name, key: readKey(), username: values.user, password, hostHeader, server: server(),
+    ...target, name: values.name, key: readKey(), device: readDevice(), username: values.user, password, hostHeader, server: server(),
   });
   const local = `${target.protocol}://${target.host.includes(':') ? `[${target.host}]` : target.host}:${target.port}`;
   let shownUrl = null;
-  tunnel.on('connected', ({ url }) => {
+  tunnel.on('connected', ({ url, plan }) => {
     if (url === shownUrl) return console.log(t('Connected again.', 'Yeniden bağlandı.'));
     if (shownUrl) console.log(t('Connected again, the address has changed.', 'Yeniden bağlandı, adres değişti.'));
     shownUrl = url;
@@ -67,6 +68,10 @@ async function publish(text, values) {
       console.log(t('  Anyone with this address can open it. To ask for a password: --password <password>', '  Bu adresi bilen herkes açabilir. Parola istemek için: --password <parola>'));
     } else {
       console.log(t(`  Visitors need the password. Username: ${values.user ?? 'dev'}`, `  Ziyaretçiden parola istenir. Kullanıcı adı: ${values.user ?? 'dev'}`));
+    }
+    if (plan?.maxRequests) {
+      console.log(t('  Browser visitors first see a warning page; API calls and webhooks do not.', '  Tarayıcıyla gelenler önce bir uyarı sayfası görür; API çağrıları ve webhook\'lar görmez.'));
+      console.log(`  ${describePlan(plan)}`);
     }
     console.log(t('  Press Ctrl+C to stop.\n', '  Kapatmak için Ctrl+C.\n'));
   });
@@ -100,30 +105,54 @@ export function parseTarget(text) {
 
 const keyFile = () => path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'rproxy-app', 'config.json');
 
-function readKey() {
-  if (process.env.RPROXY_KEY) return process.env.RPROXY_KEY;
+function readConfig() {
   try {
-    const saved = JSON.parse(fs.readFileSync(keyFile(), 'utf8'));
-    // Anahtarı, alındığı sunucudan başkasına gönderme.
-    return saved.server === server() ? saved.key : undefined;
+    return JSON.parse(fs.readFileSync(keyFile(), 'utf8'));
   } catch (err) {
-    if (err.code === 'ENOENT') return undefined;
+    if (err.code === 'ENOENT') return {};
     throw new TunnelError('config', `${keyFile()}: ${err.message}`);
   }
+}
+
+function writeConfig(config) {
+  fs.mkdirSync(path.dirname(keyFile()), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(keyFile(), `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
+}
+
+function readKey() {
+  if (process.env.RPROXY_KEY) return process.env.RPROXY_KEY;
+  const saved = readConfig();
+  // Anahtarı, alındığı sunucudan başkasına gönderme.
+  return saved.server === server() ? saved.key : undefined;
+}
+
+/** Bu bilgisayara hep aynı adresin verilmesini sağlayan rastgele kimlik. */
+function readDevice() {
+  const config = readConfig();
+  if (!config.device) {
+    config.device = crypto.randomBytes(32).toString('base64url');
+    try {
+      writeConfig(config);
+    } catch {
+      return undefined; // Yazılamayan ev dizini yayını engellemesin; yalnızca adres kalıcı olmaz.
+    }
+  }
+  // Sunuculardan biri, diğerindeki adresimizi alamasın.
+  return crypto.createHash('sha256').update(`${server()}|${config.device}`).digest('base64url');
 }
 
 async function login(argument) {
   const key = (argument ?? (process.stdin.isTTY ? await askSecret(t('Membership key', 'Üyelik anahtarı')) : '')).trim();
   if (!/^[\x21-\x7e]+$/.test(key)) throw new TunnelError('bad_key', '');
   const info = await getAccount(key, server());
-  fs.mkdirSync(path.dirname(keyFile()), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(keyFile(), `${JSON.stringify({ server: server(), key }, null, 2)}\n`, { mode: 0o600 });
+  writeConfig({ ...readConfig(), server: server(), key });
   printAccount(info);
   return 0;
 }
 
 function logout() {
-  fs.rmSync(keyFile(), { force: true });
+  const { key, server: _, ...config } = readConfig();
+  if (key) writeConfig(config);
   console.log(t('The key was removed from this computer.', 'Anahtar bu bilgisayardan silindi.'));
   return 0;
 }
@@ -135,10 +164,21 @@ async function account() {
   return 0;
 }
 
-function printAccount({ email, paid, paidUntil, names }) {
+function printAccount({ email, paid, paidUntil, names, plan }) {
   const until = paid && paidUntil ? ` (${new Date(paidUntil).toLocaleDateString()})` : '';
   console.log(`${email}: ${paid ? t('paid member', 'paralı üye') : t('free member', 'ücretsiz üye')}${until}`);
+  if (plan?.maxRequests) console.log(describePlan(plan));
   if (names.length) console.log(`${t('Your names', 'Adlarınız')}: ${names.join(', ')}`);
+}
+
+function describePlan({ requests, bytes, maxRequests, maxBytes, resetsAt }) {
+  const number = (value) => value.toLocaleString(t('en', 'tr'));
+  const size = (value) => (value < 2 ** 30 ? `${number(Math.round(value / 2 ** 20))} MB` : `${number(Math.round(value / 2 ** 27) / 8)} GB`);
+  const day = new Date(resetsAt).toLocaleDateString(t('en', 'tr'), { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  return t(
+    `Free plan this month: ${number(requests)} of ${number(maxRequests)} requests, ${size(bytes)} of ${size(maxBytes)}. Resets on ${day}.`,
+    `Ücretsiz plan, bu ay: ${number(requests)} / ${number(maxRequests)} istek, ${size(bytes)} / ${size(maxBytes)}. Yenilenme: ${day}.`,
+  );
 }
 
 function askSecret(question) {

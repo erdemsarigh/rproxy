@@ -3,7 +3,7 @@ import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import { networkMatcher, resolveClient } from './networks.js';
-import { errorPage } from './pages.js';
+import { VISIT_COOKIE, errorPage, warningPage } from './pages.js';
 import { FailureLimiter, safeEqual, verifyPassword } from './secrets.js';
 import { isActive } from './store.js';
 import { formatHostPort, formatTarget } from './validate.js';
@@ -12,6 +12,8 @@ import { formatHostPort, formatTarget } from './validate.js';
 export const HOP_HEADER = 'x-rproxy-hop';
 
 const CONNECT_TIMEOUT_MS = 5_000;
+/** Uyarı sayfasını atlamak isteyen istemciler herhangi bir değerle gönderir. */
+const SKIP_WARNING_HEADER = 'rproxy-skip-browser-warning';
 const AUTH_COOKIE = '__Host-rproxy';
 const AUTH_COOKIE_TTL_S = 7 * 24 * 3600;
 const LOG_SIZE = 500;
@@ -102,10 +104,19 @@ export class Proxy {
     const route = this.resolveRoute(authority);
     if (!route) return { ...context, deny: [404, 'Bu adreste yayın yok', 'Adresi kontrol edin veya yayını açan kişiye sorun.'] };
 
+    // Parola sorulmadan önce gösterilir; ziyaretçi parolasını nereye yazdığını bilsin.
+    if (route.meter?.free && needsWarning(req)) {
+      const page = warningPage(`${route.subdomain}.${this.domain}`, /^\s*tr/i.test(req.headers['accept-language'] ?? '') ? 'tr' : 'en');
+      return { ...context, route, deny: [200], denyPage: page };
+    }
+
     const auth = await this.#authorize(route, req, client.ip);
     // Parola doğrulanırken yayın kapatılmış olabilir.
     if (this.#active(route.subdomain) !== route) {
       return { ...context, deny: [404, 'Bu adreste yayın yok', 'Yayın az önce değişti veya kapatıldı.'] };
+    }
+    if (!auth.deny && route.meter && !this.tunnels.takeRequest(route)) {
+      return { ...context, route, deny: [403, 'Aylık sınır doldu', 'Bu yayının aylık kullanım hakkı bitti.'] };
     }
     return { ...context, route, ...auth };
   }
@@ -197,7 +208,7 @@ export class Proxy {
     }
     if (context.dropAuthorization) delete headers.authorization;
     if (headers.cookie) {
-      headers.cookie = withoutCookie(headers.cookie, AUTH_COOKIE);
+      headers.cookie = withoutCookie(withoutCookie(headers.cookie, AUTH_COOKIE), VISIT_COOKIE);
       if (!headers.cookie) delete headers.cookie;
     }
     headers.host = route.hostHeader === 'target' ? target : authority;
@@ -230,14 +241,13 @@ export class Proxy {
     if (context.deny) {
       const [status, title, detail] = context.deny;
       this.#record(context, status);
-      this.#sendError(req, res, status, title, detail, context.denyHeaders);
+      this.#sendPage(req, res, status, context.denyPage ?? errorPage(status, title, detail), context.denyHeaders);
       return;
     }
     this.#forward(req, res, context);
   };
 
-  #sendError(req, res, status, title, detail, headers = {}) {
-    const body = errorPage(status, title, detail);
+  #sendPage(req, res, status, body, headers = {}) {
     res.writeHead(status, {
       ...headers,
       'content-type': 'text/html; charset=utf-8',
@@ -296,7 +306,7 @@ export class Proxy {
         const status = err.code === 'RPROXY_TIMEOUT' ? 504 : 502;
         this.#record(context, status);
         console.warn(`[proxy] ${route.subdomain} -> ${formatTarget(route)}: ${err.code ?? ''} ${err.message}`);
-        this.#sendError(req, res, status, 'Uygulamaya ulaşılamıyor', 'Yayın açık ancak arkasındaki uygulama yanıt vermiyor.');
+        this.#sendPage(req, res, status, errorPage(status, 'Uygulamaya ulaşılamıyor', 'Yayın açık ancak arkasındaki uygulama yanıt vermiyor.'));
       });
       if (hasBody) {
         req.pipe(upstream);
@@ -433,6 +443,13 @@ function publicLocation(location, route, authority) {
   // Host başlığını koruyan uygulama, TLS'i görmediği için http:// üretebilir.
   const downgraded = url.protocol === 'http:' && url.host === authority;
   return internal || downgraded ? `https://${authority}${url.pathname}${url.search}${url.hash}` : location;
+}
+
+/** Tarayıcıda açılan sayfa mı? API istemcileri, webhook'lar ve sayfanın kendi istekleri uyarı görmez. */
+function needsWarning({ method, headers }) {
+  const mode = headers['sec-fetch-mode'];
+  return method === 'GET' && !headers.upgrade && !(SKIP_WARNING_HEADER in headers) && /^Mozilla\//.test(headers['user-agent'] ?? '')
+    && (mode ? mode === 'navigate' : /text\/html/.test(headers.accept ?? '')) && readCookie(headers.cookie, VISIT_COOKIE) !== '1';
 }
 
 function readCookie(header, name) {

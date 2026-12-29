@@ -27,7 +27,10 @@ export function defaultConfig(mode) {
       allowPublic: false,
     },
     // Dışarıdaki kullanıcıların kendi localhost portlarını rproxy-app ile yayınlaması.
-    tunnel: { enabled: false, host: 'tunnel', maxPerIp: 3, maxPerMember: 10, maxNames: 5, maxTotal: 500 },
+    // free*: ücretsiz planın aynı anda açık tünel, aylık istek ve aylık bayt sınırı. maxPerMember ve maxNames paralı üye için.
+    tunnel: {
+      enabled: false, host: 'tunnel', freeTunnels: 3, freeRequests: 20_000, freeBytes: 1024 ** 3, maxPerMember: 10, maxNames: 5, maxTotal: 500,
+    },
     cloudflare: { apiToken: '' },
     acme: { email: '', directoryUrl: 'https://acme-v02.api.letsencrypt.org/directory' },
   };
