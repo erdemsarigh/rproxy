@@ -26,7 +26,7 @@ const SECURITY_HEADERS = {
 const SESSION_TTL_MS = 7 * 24 * 3600_000;
 const SESSION_COOKIE = 'rproxy_session';
 
-/** Yönetim arayüzü ve API. İnternete açık proxy'den ayrı bir portta çalışır. */
+/** Web panel and API. Runs on a separate port from the public proxy. */
 export function createAdmin({ config, store, proxy, certs }) {
   const allowed = networkMatcher(config.admin.allowedNetworks);
   const limiter = new FailureLimiter();
@@ -56,10 +56,10 @@ export function createAdmin({ config, store, proxy, certs }) {
   }
 
   async function checkPassword(ip, password) {
-    if (limiter.blocked(ip)) throw new UserError('Çok fazla hatalı deneme. Birkaç dakika sonra tekrar deneyin.', 429);
+    if (limiter.blocked(ip)) throw new UserError('Too many failed attempts. Try again in a few minutes.', 429);
     if (!(await verifyPassword(String(password ?? ''), store.state.passwordHash))) {
       limiter.fail(ip);
-      throw new UserError('Parola hatalı.', 403);
+      throw new UserError('Wrong password.', 403);
     }
     limiter.clear(ip);
   }
@@ -68,9 +68,9 @@ export function createAdmin({ config, store, proxy, certs }) {
     `${SESSION_COOKIE}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Strict`;
 
   const open = {
-    // Caddy'nin on_demand_tls "ask" sorusu: bu isim için sertifika alınabilir mi?
+    // Caddy's on_demand_tls "ask" request: may it get a certificate for this name?
     'GET /api/tls-check': ({ query }) => {
-      if (!proxy.resolveRoute(query.get('domain'))) throw new UserError('Bu alan adında yayın yok.', 404);
+      if (!proxy.resolveRoute(query.get('domain'))) throw new UserError('No app is published at this name.', 404);
       return { ok: true };
     },
     'POST /api/login': async ({ body, ip, res }) => {
@@ -129,17 +129,17 @@ export function createAdmin({ config, store, proxy, certs }) {
     },
     'GET /api/dns': () => checkWildcard(config.domain, config.publicIp),
     'POST /api/dns/sync': ({ body }) => {
-      if (!config.publicIp) throw new UserError('config.json içinde "publicIp" tanımlı değil.');
+      if (!config.publicIp) throw new UserError('"publicIp" is not set in config.json.');
       return new Cloudflare(config.cloudflare.apiToken).ensureWildcard(config.domain, config.publicIp, {
         force: body.force === true,
       });
     },
     'POST /api/cert/renew': async () => {
-      if (!certs) throw new UserError('Sertifikaları Caddy yönetiyor.');
+      if (!certs) throw new UserError('Caddy manages the certificates.');
       try {
         await certs.renew();
       } catch (err) {
-        throw new UserError(`Sertifika alınamadı: ${err.message}`, 502);
+        throw new UserError(`Could not get a certificate: ${err.message}`, 502);
       }
       return certs.status;
     },
@@ -151,7 +151,7 @@ export function createAdmin({ config, store, proxy, certs }) {
       const remote = normalizeIp(req.socket.remoteAddress);
       const proxied = Boolean(req.headers[HOP_HEADER]);
       if (!allowed(remote) || (proxied && !config.admin.allowPublic)) {
-        throw new UserError('Yönetim arayüzü yalnızca yerel ağdan kullanılabilir.', 403);
+        throw new UserError('The admin panel is only available from the local network.', 403);
       }
       const url = new URL(req.url, 'http://admin');
       if (req.method === 'GET' && FILES[url.pathname]) {
@@ -169,16 +169,16 @@ export function createAdmin({ config, store, proxy, certs }) {
         ip: proxied ? String(req.headers['x-real-ip']) : remote,
         who: credential(req),
       };
-      if (!Object.hasOwn(open, name) && !context.who) throw new UserError('Giriş gerekli.', 401);
+      if (!Object.hasOwn(open, name) && !context.who) throw new UserError('Login required.', 401);
       const handler = Object.hasOwn(open, name) ? open[name] : Object.hasOwn(guarded, name) && guarded[name];
-      if (!handler) throw new UserError('Bulunamadı.', 404);
+      if (!handler) throw new UserError('Not found.', 404);
       if (req.method !== 'GET') context.body = await readJson(req);
       const result = await handler(context);
       sendJson(res, res.statusCode, result);
     } catch (err) {
       if (!(err instanceof UserError)) console.error('[admin]', err);
       sendJson(res, err instanceof UserError ? err.status : 500, {
-        error: err instanceof UserError ? err.message : 'Beklenmeyen sunucu hatası.',
+        error: err instanceof UserError ? err.message : 'Unexpected server error.',
       });
     }
   };
@@ -190,21 +190,21 @@ function sendJson(res, status, value) {
   res.end(JSON.stringify(value));
 }
 
-/** JSON içerik türü şartı, başka bir sitenin formla istek göndermesini de engeller. */
+/** Requiring a JSON content type also stops other sites from sending requests with a form. */
 async function readJson(req) {
   if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) {
-    throw new UserError('İstek gövdesi application/json olmalı.', 415);
+    throw new UserError('The request body must be application/json.', 415);
   }
   let text = '';
   for await (const chunk of req.setEncoding('utf8')) {
     text += chunk;
-    if (text.length > 64 * 1024) throw new UserError('İstek çok büyük.', 413);
+    if (text.length > 64 * 1024) throw new UserError('The request is too large.', 413);
   }
   try {
     const value = JSON.parse(text || '{}');
     if (value && typeof value === 'object' && !Array.isArray(value)) return value;
   } catch {
-    // aşağıdaki hata her iki durumu da anlatıyor
+    // the error below covers both cases
   }
-  throw new UserError('İstek gövdesi geçerli bir JSON nesnesi değil.');
+  throw new UserError('The request body is not a valid JSON object.');
 }

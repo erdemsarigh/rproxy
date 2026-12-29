@@ -7,8 +7,8 @@ import { hashPassword, randomToken, sha256 } from './secrets.js';
 import { UserError, formatTarget, parseDuration, parseSubdomain, parseTarget } from './validate.js';
 
 /**
- * Yayınlar, yönetim parolası ve CLI anahtarları. Tek JSON dosyasında tutulur.
- * Bir yayın değiştiğinde "route-changed" olayı yayınlanır.
+ * Published apps (routes), the admin password and CLI tokens, kept in a single JSON file.
+ * Emits "route-changed" when a route changes.
  */
 export class Store extends EventEmitter {
   constructor(dataDir) {
@@ -18,7 +18,7 @@ export class Store extends EventEmitter {
     try {
       Object.assign(this.state, JSON.parse(fs.readFileSync(this.file, 'utf8')));
     } catch (err) {
-      if (err.code !== 'ENOENT') throw new UserError(`${this.file} okunamadı: ${err.message}`);
+      if (err.code !== 'ENOENT') throw new UserError(`Could not read ${this.file}: ${err.message}`);
     }
     this.#index();
   }
@@ -27,7 +27,7 @@ export class Store extends EventEmitter {
     this.bySubdomain = new Map(this.state.routes.map((route) => [route.subdomain, route]));
   }
 
-  /** Önce diske yazar; yazma başarısızsa bellekteki durum değişmez. */
+  /** Writes to disk first; if that fails, the state in memory does not change. */
   #commit(changes) {
     const next = { ...this.state, ...changes };
     writeJson(this.file, next);
@@ -39,7 +39,7 @@ export class Store extends EventEmitter {
     return this.state.routes;
   }
 
-  /** Şu anda internete açık olan yayını döndürür. */
+  /** Returns the route if it is currently open to the internet. */
   active(subdomain) {
     const route = this.bySubdomain.get(subdomain);
     return route && isActive(route) ? route : null;
@@ -48,7 +48,7 @@ export class Store extends EventEmitter {
   find(idOrSubdomain) {
     const key = String(idOrSubdomain).toLowerCase();
     const route = this.state.routes.find((r) => r.id === key) ?? this.bySubdomain.get(key);
-    if (!route) throw new UserError(`Yayın bulunamadı: ${idOrSubdomain}`, 404);
+    if (!route) throw new UserError(`No published app found: ${idOrSubdomain}`, 404);
     return route;
   }
 
@@ -67,7 +67,7 @@ export class Store extends EventEmitter {
       expiresAt: null,
       createdAt: new Date().toISOString(),
     };
-    if (!input.target) throw new UserError('Hedef gerekli. Örnek: 192.168.1.20:3000');
+    if (!input.target) throw new UserError('A target is required. Example: 192.168.1.20:3000');
     const changes = await routeChanges({ ...input, subdomain: input.subdomain || randomSubdomain(input.target) }, route);
     Object.assign(route, changes);
     this.#assertFree(route);
@@ -78,7 +78,7 @@ export class Store extends EventEmitter {
   async updateRoute(idOrSubdomain, input) {
     const { id } = this.find(idOrSubdomain);
     const changes = await routeChanges(input, this.find(id));
-    // Parola özetlenirken yayın silinmiş veya değişmiş olabilir; güncel hali al.
+    // The route may have been deleted or changed while the password was hashed; use the current one.
     const route = { ...this.find(id), ...changes };
     this.#assertFree(route);
     this.#commit({ routes: this.state.routes.map((r) => (r.id === id ? route : r)) });
@@ -96,11 +96,11 @@ export class Store extends EventEmitter {
   #assertFree(route) {
     const existing = this.bySubdomain.get(route.subdomain);
     if (existing && existing.id !== route.id) {
-      throw new UserError(`"${route.subdomain}" zaten kullanılıyor (${formatTarget(existing)}).`, 409);
+      throw new UserError(`"${route.subdomain}" is already in use (${formatTarget(existing)}).`, 409);
     }
   }
 
-  /** Parola değişince önceki CLI anahtarları da geçersiz olur. */
+  /** Changing the password also invalidates existing CLI tokens. */
   async setPassword(password) {
     const passwordHash = await hashPassword(password);
     this.#commit({ passwordHash, tokens: [] });
@@ -135,27 +135,27 @@ const FIELDS = new Set([
   'subdomain', 'target', 'description', 'enabled', 'hostHeader', 'insecureTls', 'auth', 'expiresIn',
 ]);
 
-/** API girdisini doğrulayıp yayına uygulanacak alanlara çevirir. */
+/** Validates API input and turns it into the fields to apply to the route. */
 async function routeChanges(input, current) {
   const unknown = Object.keys(input).filter((key) => !FIELDS.has(key));
-  if (unknown.length) throw new UserError(`Bilinmeyen alan: ${unknown.join(', ')}`);
+  if (unknown.length) throw new UserError(`Unknown field: ${unknown.join(', ')}`);
 
   const changes = {};
   if (input.subdomain !== undefined) changes.subdomain = parseSubdomain(input.subdomain);
   if (input.target !== undefined) {
     const target = parseTarget(input.target);
-    if (!target.host) throw new UserError('Hedefte IP adresi eksik. Örnek: 192.168.1.20:3000');
+    if (!target.host) throw new UserError('The target has no IP address. Example: 192.168.1.20:3000');
     Object.assign(changes, target);
   }
   if (input.description !== undefined) changes.description = String(input.description).trim().slice(0, 200);
   for (const key of ['enabled', 'insecureTls']) {
     if (input[key] === undefined) continue;
-    if (typeof input[key] !== 'boolean') throw new UserError(`"${key}" true veya false olmalı.`);
+    if (typeof input[key] !== 'boolean') throw new UserError(`"${key}" must be true or false.`);
     changes[key] = input[key];
   }
   if (input.hostHeader !== undefined) {
     if (!['preserve', 'target'].includes(input.hostHeader)) {
-      throw new UserError('"hostHeader" değeri "preserve" veya "target" olmalı.');
+      throw new UserError('"hostHeader" must be "preserve" or "target".');
     }
     changes.hostHeader = input.hostHeader;
   }
@@ -169,11 +169,11 @@ async function routeChanges(input, current) {
 async function routeAuth(input, current) {
   if (input === null) return null;
   const username = String(input.username || current?.username || 'dev').trim();
-  if (username.includes(':')) throw new UserError('Kullanıcı adı ":" içeremez.');
+  if (username.includes(':')) throw new UserError('The username cannot contain ":".');
   if (!input.password) {
     if (current) return { ...current, username };
-    throw new UserError('Parola koruması için parola gerekli.');
+    throw new UserError('Password protection needs a password.');
   }
-  if (String(input.password).length < 6) throw new UserError('Yayın parolası en az 6 karakter olmalı.');
+  if (String(input.password).length < 6) throw new UserError('The app password must be at least 6 characters.');
   return { username, passwordHash: await hashPassword(String(input.password)) };
 }

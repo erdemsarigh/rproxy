@@ -26,12 +26,12 @@ export async function verifyPassword(password, stored) {
 
 export function checkAdminPassword(password) {
   if (typeof password !== 'string' || password.length < 10) {
-    throw new UserError('Yönetim parolası en az 10 karakter olmalı.');
+    throw new UserError('The admin password must be at least 10 characters.');
   }
   return password;
 }
 
-/** Parola denemelerini adres başına sınırlar. */
+/** Limits password attempts per address. */
 export class FailureLimiter {
   #failures = new Map();
 

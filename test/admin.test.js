@@ -16,10 +16,10 @@ after(async () => {
   await app.stop();
 });
 
-test('girişsiz istek reddedilir, oturum çerezi çalışır', async () => {
+test('rejects requests without a login, accepts the session cookie', async () => {
   assert.equal((await rp.api('GET', '/api/routes', null, {})).status, 401);
   assert.equal((await rp.api('GET', '/api/routes', null, { authorization: 'Bearer x' })).status, 401);
-  assert.equal((await rp.api('POST', '/api/login', { password: 'yanlis' }, {})).status, 403);
+  assert.equal((await rp.api('POST', '/api/login', { password: 'wrong' }, {})).status, 403);
   const login = await rp.api('POST', '/api/login', { password: PASSWORD }, {});
   const setCookie = login.headers.get('set-cookie');
   assert.match(setCookie, /HttpOnly; SameSite=Strict/);
@@ -29,13 +29,13 @@ test('girişsiz istek reddedilir, oturum çerezi çalışır', async () => {
   assert.equal((await rp.api('GET', '/api/routes', null, { cookie })).status, 401);
 });
 
-test('JSON olmayan gövde reddedilir', async () => {
+test('rejects a body that is not JSON', async () => {
   const headers = { authorization: `Bearer ${rp.token}`, 'content-type': 'text/plain' };
   assert.equal((await rp.api('POST', '/api/routes', {}, headers)).status, 415);
 });
 
-test('yayın yaşam döngüsü ve kalıcılık', async () => {
-  const created = await rp.api('POST', '/api/routes', { subdomain: 'demo', target: app.target, auth: { password: 'cokgizli' } });
+test('route lifecycle and persistence', async () => {
+  const created = await rp.api('POST', '/api/routes', { subdomain: 'demo', target: app.target, auth: { password: 'topsecret' } });
   assert.equal(created.status, 201);
   assert.equal(created.body.url, `https://demo.${DOMAIN}`);
   assert.deepEqual(created.body.auth, { username: 'dev' });
@@ -57,32 +57,32 @@ test('yayın yaşam döngüsü ve kalıcılık', async () => {
   assert.equal((await rp.request('demo2')).status, 404);
 });
 
-test('Caddy sertifika sorusu yalnızca açık yayınlara izin verir', async () => {
+test('the Caddy certificate check only allows active routes', async () => {
   await rp.store.addRoute({ subdomain: 'cert', target: app.target });
   const ask = async (domain) => (await rp.api('GET', `/api/tls-check?domain=${domain}`, null, {})).status;
   assert.equal(await ask(`cert.${DOMAIN}`), 200);
-  assert.equal(await ask(`yok.${DOMAIN}`), 404);
-  assert.equal(await ask('cert.baska.com'), 404);
+  assert.equal(await ask(`missing.${DOMAIN}`), 404);
+  assert.equal(await ask('cert.other.com'), 404);
   await rp.store.updateRoute('cert', { enabled: false });
   assert.equal(await ask(`cert.${DOMAIN}`), 404);
 });
 
-test('yönetim arayüzü yanlışlıkla yayınlansa bile internete açılmaz', async () => {
+test('the admin panel stays closed to the internet even if published by mistake', async () => {
   await rp.store.addRoute({ subdomain: 'admin', target: `127.0.0.1:${rp.ports.admin}` });
   assert.equal((await rp.request('admin')).status, 403);
   assert.equal((await rp.request('admin', { path: '/api/status', headers: { authorization: `Bearer ${rp.token}` } })).status, 403);
 });
 
-test('izin verilmeyen ağdan yönetim reddedilir', async () => {
+test('rejects admin access from a network that is not allowed', async () => {
   const closed = await startRProxy({ admin: { allowedNetworks: ['10.0.0.0/8'] } });
   assert.equal((await closed.api('GET', '/api/status')).status, 403);
   await closed.stop();
 });
 
-test('parola değişince eski anahtarlar düşer', async () => {
+test('changing the password invalidates old tokens', async () => {
   const other = await startRProxy();
-  assert.equal((await other.api('POST', '/api/password', { current: PASSWORD, next: 'kisa' })).status, 400);
-  assert.equal((await other.api('POST', '/api/password', { current: PASSWORD, next: 'yepyeni-parola' })).status, 200);
+  assert.equal((await other.api('POST', '/api/password', { current: PASSWORD, next: 'short' })).status, 400);
+  assert.equal((await other.api('POST', '/api/password', { current: PASSWORD, next: 'brand-new-password' })).status, 200);
   assert.equal((await other.api('GET', '/api/routes')).status, 401);
   await other.stop();
 });

@@ -7,7 +7,7 @@ import { startServer } from '../src/server.js';
 import { Store } from '../src/store.js';
 
 export const DOMAIN = 'dev.example.com';
-export const PASSWORD = 'yonetim-parolasi';
+export const PASSWORD = 'admin-password';
 
 export async function startRProxy(overrides = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rproxy-test-'));
@@ -69,7 +69,7 @@ export async function startApp(handler) {
   };
 }
 
-/** Gelen isteği JSON olarak geri yansıtır. */
+/** Echoes the incoming request as JSON. */
 export async function echo(req, res) {
   let body = '';
   for await (const chunk of req) body += chunk;

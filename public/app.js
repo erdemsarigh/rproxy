@@ -12,11 +12,11 @@ async function api(method, path, body) {
     headers: method === 'GET' ? {} : { 'content-type': 'application/json' },
     body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
   }).catch(() => {
-    throw new Error('RProxy sunucusuna ulaşılamıyor.');
+    throw new Error('Cannot reach the RProxy server.');
   });
   const data = await response.json().catch(() => ({}));
   if (response.status === 401) throw new Unauthorized();
-  if (!response.ok) throw new Error(data.error ?? `Sunucu HTTP ${response.status} döndürdü.`);
+  if (!response.ok) throw new Error(data.error ?? `The server returned HTTP ${response.status}.`);
   return data;
 }
 
@@ -42,7 +42,7 @@ function notify(message) {
   $('#notice').hidden = !message;
 }
 
-/** Form gönderimini kilitler, hatayı formun içinde gösterir. */
+/** Locks the form while submitting and shows errors inside it. */
 function onSubmit(form, action) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -60,7 +60,7 @@ function onSubmit(form, action) {
   });
 }
 
-/** Form dışındaki tek tıklık işlemler. */
+/** One-click actions outside a form. */
 async function attempt(action) {
   try {
     notify();
@@ -71,7 +71,7 @@ async function attempt(action) {
   }
 }
 
-// --- Oturum ---
+// --- Session ---
 
 function showLogin() {
   clearTimeout(pollTimer);
@@ -104,7 +104,7 @@ $('#logout').addEventListener('click', () => attempt(async () => {
   showLogin();
 }));
 
-// --- Sistem durumu ---
+// --- System status ---
 
 let dnsState = null;
 
@@ -113,31 +113,31 @@ async function checkDns() {
   renderSystem();
 }
 
-const day = (iso) => new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 function certificateText(cert) {
-  if (!cert) return ['Caddy yönetiyor', ''];
-  if (cert.error && cert.expiresAt) return [`${day(cert.expiresAt)} tarihine kadar, yenilenemedi`, 'bad'];
-  if (cert.expiresAt) return [`${day(cert.expiresAt)} tarihine kadar`, 'good'];
-  return cert.state === 'error' ? ['alınamadı', 'bad'] : ['alınıyor', ''];
+  if (!cert) return ['managed by Caddy', ''];
+  if (cert.error && cert.expiresAt) return [`valid until ${day(cert.expiresAt)}, renewal failed`, 'bad'];
+  if (cert.expiresAt) return [`valid until ${day(cert.expiresAt)}`, 'good'];
+  return cert.state === 'error' ? ['failed', 'bad'] : ['requesting', ''];
 }
 
 function dnsText(dns) {
-  if (!dns) return ['denetleniyor', ''];
-  if (dns.error === 'missing') return ['wildcard kaydı yok', 'bad'];
-  if (dns.error) return ['denetlenemedi', ''];
-  return dns.ok ? ['tamam', 'good'] : [`${dns.addresses.join(', ')} adresine gidiyor`, 'bad'];
+  if (!dns) return ['checking', ''];
+  if (dns.error === 'missing') return ['no wildcard record', 'bad'];
+  if (dns.error) return ['could not check', ''];
+  return dns.ok ? ['OK', 'good'] : [`points to ${dns.addresses.join(', ')}`, 'bad'];
 }
 
 function renderSystem() {
   const row = (label, [text, tone], title) => el('div', {}, el('dt', {}, label), el('dd', { className: tone, title: title ?? '' }, text));
   $('#system').replaceChildren(
-    row('Sertifika', certificateText(info.certificate), info.certificate?.error),
-    row('DNS', dnsText(dnsState), info.publicIp && `Beklenen: ${info.publicIp}`),
+    row('Certificate', certificateText(info.certificate), info.certificate?.error),
+    row('DNS', dnsText(dnsState), info.publicIp && `Expected: ${info.publicIp}`),
   );
 }
 
-// --- Yayınlar ---
+// --- Published apps ---
 
 onSubmit($('#publish'), async (fields) => {
   const input = { target: fields.target.value, subdomain: fields.subdomain.value, expiresIn: fields.expiresIn.value };
@@ -148,19 +148,19 @@ onSubmit($('#publish'), async (fields) => {
   await refresh();
 });
 
-const DOWN_REASON = { refused: 'uygulama çalışmıyor', timeout: 'hedef yanıt vermiyor', unreachable: 'hedefe ulaşılamıyor' };
+const DOWN_REASON = { refused: 'app is not running', timeout: 'target is not responding', unreachable: 'target is unreachable' };
 
 function stateOf(route, health) {
-  if (route.expired) return ['', 'süresi doldu'];
-  if (!route.enabled) return ['', 'kapalı'];
-  if (!health) return ['', 'denetleniyor'];
-  return health.ok ? ['up', 'yayında'] : ['down', DOWN_REASON[health.reason]];
+  if (route.expired) return ['', 'expired'];
+  if (!route.enabled) return ['', 'off'];
+  if (!health) return ['', 'checking'];
+  return health.ok ? ['up', 'live'] : ['down', DOWN_REASON[health.reason]];
 }
 
 function remaining(iso) {
   const minutes = Math.max(1, Math.round((Date.parse(iso) - Date.now()) / 60_000));
-  if (minutes < 60) return `${minutes} dakika kaldı`;
-  return minutes < 48 * 60 ? `${Math.round(minutes / 60)} saat kaldı` : `${Math.round(minutes / 1440)} gün kaldı`;
+  if (minutes < 60) return `${minutes} min left`;
+  return minutes < 48 * 60 ? `${Math.round(minutes / 60)} h left` : `${Math.round(minutes / 1440)} days left`;
 }
 
 function routeRow(route, health) {
@@ -175,17 +175,17 @@ function routeRow(route, health) {
       el('div', { className: 'meta' },
         el('code', {}, route.target),
         el('span', { className: tone === 'down' ? 'down' : '' }, label),
-        (live || route.auth) && el('span', {}, route.auth ? `parolalı (${route.auth.username})` : 'herkese açık'),
+        (live || route.auth) && el('span', {}, route.auth ? `password (${route.auth.username})` : 'open to anyone'),
         live && route.expiresAt && el('span', {}, remaining(route.expiresAt)),
-        route.requests > 0 && el('span', {}, `${route.requests} istek`),
+        route.requests > 0 && el('span', {}, `${route.requests} ${route.requests === 1 ? 'request' : 'requests'}`),
         route.description && el('span', {}, route.description))),
     el('input', {
       type: 'checkbox', className: 'switch', checked: live, role: 'switch', 'data-key': `switch-${route.id}`,
-      ariaLabel: `${route.subdomain} yayında`,
+      ariaLabel: `${route.subdomain} is live`,
       onchange: (event) => attempt(async () => {
         const enabled = event.target.checked;
         try {
-          // Süresi dolmuş yayını açmak, onu süresiz yapar.
+          // Turning an expired app back on removes its expiry.
           await api('PATCH', `/api/routes/${route.id}`, { enabled, ...(enabled && route.expired && { expiresIn: null }) });
         } finally {
           await refresh(true);
@@ -193,19 +193,19 @@ function routeRow(route, health) {
       }),
     }),
     el('div', { className: 'buttons' },
-      el('button', { type: 'button', 'data-key': `copy-${route.id}`, onclick: (event) => copy(event.currentTarget, route.url) }, 'Kopyala'),
-      el('button', { type: 'button', 'data-key': `edit-${route.id}`, onclick: () => openEditor(route) }, 'Düzenle')));
+      el('button', { type: 'button', 'data-key': `copy-${route.id}`, onclick: (event) => copy(event.currentTarget, route.url) }, 'Copy'),
+      el('button', { type: 'button', 'data-key': `edit-${route.id}`, onclick: () => openEditor(route) }, 'Edit')));
 }
 
 async function copy(button, text) {
-  // Pano API'si yalnızca HTTPS'te var; arayüz yerel ağda HTTP ile açılıyor.
+  // The clipboard API only exists on HTTPS, and the panel is opened over HTTP on the local network.
   const field = el('textarea', { value: text, readOnly: true });
   document.body.append(field);
   field.select();
   const copied = navigator.clipboard ? await navigator.clipboard.writeText(text).then(() => true, () => false) : document.execCommand('copy');
   field.remove();
-  button.textContent = copied ? 'Kopyalandı' : 'Kopyalanamadı';
-  setTimeout(() => (button.textContent = 'Kopyala'), 1500);
+  button.textContent = copied ? 'Copied' : 'Copy failed';
+  setTimeout(() => (button.textContent = 'Copy'), 1500);
 }
 
 let lastRender = '';
@@ -234,7 +234,7 @@ function renderLogs(logs) {
   $('#logs').hidden = !logs.length;
   $('#no-logs').hidden = logs.length > 0;
   $('#logs tbody').replaceChildren(...logs.slice(0, 50).map((entry) => el('tr', {},
-    el('td', {}, new Date(entry.time).toLocaleTimeString('tr-TR')),
+    el('td', {}, new Date(entry.time).toLocaleTimeString('en-GB')),
     el('td', { className: entry.status >= 500 ? 'fail' : '' }, String(entry.status)),
     el('td', { className: 'request', title: `${entry.host}${entry.path}` }, `${entry.method} ${entry.host}${entry.path}`),
     el('td', { className: 'num' }, `${entry.ms} ms`),
@@ -254,7 +254,7 @@ async function poll() {
   pollTimer = setTimeout(poll, 5_000);
 }
 
-// --- Düzenleme ---
+// --- Editing ---
 
 const editor = $('#editor');
 const editForm = $('#edit-form');
@@ -268,9 +268,9 @@ function openEditor(route) {
   f.protected.checked = Boolean(route.auth);
   f.username.value = route.auth?.username ?? 'dev';
   f.password.value = '';
-  f.password.placeholder = route.auth ? 'değiştirmek için yazın' : '';
+  f.password.placeholder = route.auth ? 'type to change' : '';
   f.expiresIn.value = 'keep';
-  f.expiresIn.options[0].textContent = route.expiresAt ? `Değiştirme (${new Date(route.expiresAt).toLocaleString('tr-TR')})` : 'Değiştirme (süresiz)';
+  f.expiresIn.options[0].textContent = route.expiresAt ? `Keep (${new Date(route.expiresAt).toLocaleString('en-GB')})` : 'Keep (no expiry)';
   f.rewriteHost.checked = route.hostHeader === 'target';
   f.insecureTls.checked = route.insecureTls;
   resetDelete();
@@ -304,13 +304,13 @@ const deleteButton = $('#delete');
 
 function resetDelete() {
   delete deleteButton.dataset.armed;
-  deleteButton.textContent = 'Yayını sil';
+  deleteButton.textContent = 'Delete app';
 }
 
 deleteButton.addEventListener('click', async () => {
   if (!deleteButton.dataset.armed) {
     deleteButton.dataset.armed = 'yes';
-    deleteButton.textContent = 'Silmek için tekrar basın';
+    deleteButton.textContent = 'Click again to delete';
     return;
   }
   try {

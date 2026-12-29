@@ -6,12 +6,12 @@ import { Proxy } from './proxy.js';
 import { Store } from './store.js';
 import { UserError } from './validate.js';
 
-// Süre sınırı yok: büyük yüklemeler ve uzun yanıtlar kesilmesin. Başlık süresi sınırı ayrıca geçerli.
+// No request time limit, so that large uploads and long responses are not cut off. The header timeout still applies.
 const HTTP_OPTIONS = { requestTimeout: 0, headersTimeout: 30_000, keepAliveTimeout: 150_000 };
 
 export async function startServer(config) {
   const store = new Store(config.dataDir);
-  if (!store.state.passwordHash) throw new UserError('Yönetim parolası yok. Önce "rproxy init" çalıştırın.');
+  if (!store.state.passwordHash) throw new UserError('No admin password is set. Run "rproxy init" first.');
   const proxy = new Proxy({ config, store });
   const servers = [];
   const listen = async (server, port, bind) => {
@@ -33,7 +33,7 @@ export async function startServer(config) {
     } else {
       const secure = http2.createSecureServer({ allowHTTP1: true, minVersion: 'TLSv1.2', ...HTTP_OPTIONS });
       secure.on('request', proxy.handleRequest).on('upgrade', proxy.handleUpgrade);
-      // Sertifika gelene kadar port açık durur ama el sıkışma başarısız olur.
+      // Until the certificate arrives the port is open, but handshakes fail.
       ports.https = await listen(secure, config.proxy.httpsPort, config.proxy.bind);
       ports.http = await listen(http.createServer(redirectToHttps(config, ports)), config.proxy.httpPort, config.proxy.bind);
       certs = new CertificateManager(config);
@@ -76,8 +76,8 @@ function redirectToHttps(config, ports) {
 
 function listenError(err, port) {
   if (err.code === 'EADDRINUSE') {
-    return new UserError(`${port} portu kullanımda. Caddy 443'ü kullanıyorsa config.json içinde "mode": "caddy" seçin.`);
+    return new UserError(`Port ${port} is in use. If Caddy uses 443, set "mode": "caddy" in config.json.`);
   }
-  if (err.code === 'EACCES') return new UserError(`${port} portunu açma yetkisi yok. README'deki systemd kurulumuna bakın.`);
+  if (err.code === 'EACCES') return new UserError(`No permission to open port ${port}. See the systemd setup in the README.`);
   return err;
 }

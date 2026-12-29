@@ -2,11 +2,11 @@
 
 const REPO = 'erdemsarigh/rproxy';
 
-// Komut satırı aracının adı veya seçenekleri değişirse yalnızca burası ve
-// index.html ile tr/index.html içindeki #command örneği güncellenir.
+// If the name or options of the command line tool change, only this and the
+// #command example in index.html and tr/index.html need updating.
 const CLI = { run: 'npx rproxy-app', user: '--user', password: '--password', name: '--name' };
 
-// Yeni bir dil için: bu tabloya bir bölüm, <dil>/index.html ve dil bağlantıları eklenir.
+// To add a language: add a section to this table, <lang>/index.html and the language links.
 const TEXT = {
   en: {
     port: 'Port must be a number from 1 to 65535.',
@@ -36,9 +36,11 @@ const text = TEXT[LANG];
 
 const $ = (id) => document.getElementById(id);
 
-// --- Komut hazırlama ---
+// --- Command builder ---
 
-const RANDOM_NAME = $('cable-name').textContent;
+const EXAMPLE_NAME = $('cable-name').textContent;
+const FREE_NAME = $('run-name').textContent;
+const OPEN_ACCESS = $('run-access').textContent;
 const DEFAULT_NOTE = $('note').textContent;
 const quote = (value) => (/^[\w.@:-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`);
 
@@ -58,15 +60,23 @@ function buildCommand() {
   if (user) parts.push(CLI.user, quote(user));
   if (password) parts.push(CLI.password, quote(password));
   if (name) parts.push(CLI.name, quote(name));
-  return { command: parts.join(' '), error, port, name };
+  return { command: parts.join(' '), error, port, user, password, name };
 }
 
 function render() {
-  const { command, error, port, name } = buildCommand();
+  const { command, error, port, user, password, name } = buildCommand();
   $('command').textContent = command;
   $('note').textContent = error || (name ? text.paidName(`${CLI.run} login ${text.key}`) : DEFAULT_NOTE);
   $('cable-port').textContent = port || '3000';
-  $('cable-name').textContent = (!error && name) || RANDOM_NAME;
+  $('cable-name').textContent = (!error && name) || EXAMPLE_NAME;
+  if (error) return;
+
+  // The terminal keeps the last valid command. Its lines are a shortened copy of the client output.
+  $('run-command').textContent = command;
+  $('run-port').textContent = port;
+  $('run-name').textContent = $('phone-name').textContent = name || FREE_NAME;
+  $('run-access').textContent = password ? `  Visitors need the password. Username: ${user || 'dev'}` : OPEN_ACCESS;
+  $('run-plan').hidden = Boolean(name);
 }
 
 $('builder').addEventListener('input', render);
@@ -84,9 +94,9 @@ $('builder').addEventListener('submit', async (event) => {
 });
 render();
 
-// --- GitHub star sayısı ---
-// Sayı ziyaretçinin tarayıcısından okunur. GitHub, IP başına saatte 60 isteğe izin
-// verdiği için sonuç bir saat saklanır. Okunamazsa bağlantı sayısız görünür.
+// --- GitHub star count ---
+// The count is read from the visitor's browser. GitHub allows 60 requests per hour
+// per IP, so the result is kept for an hour. If it cannot be read, the link shows no count.
 
 const CACHE_KEY = 'rproxy-stars';
 const HOUR = 3_600_000;
@@ -106,10 +116,10 @@ async function loadStars() {
     const response = await fetch(`https://api.github.com/repos/${REPO}`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const count = (await response.json()).stargazers_count;
-    if (!Number.isInteger(count)) throw new Error('stargazers_count yok');
+    if (!Number.isInteger(count)) throw new Error('stargazers_count missing');
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), count }));
-    } catch { /* gizli pencerede saklanamayabilir */ }
+    } catch { /* may not be available in a private window */ }
     return count;
   } catch {
     return cached?.count ?? null;

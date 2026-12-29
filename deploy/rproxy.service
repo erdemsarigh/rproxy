@@ -9,7 +9,7 @@ Environment=RPROXY_HOME=/var/lib/rproxy
 ExecStart=/usr/bin/env node /opt/rproxy/bin/rproxy.js serve
 Restart=on-failure
 RestartSec=5
-# 80 ve 443'ü root olmadan açabilmek için (standalone biçimi)
+# Allows opening ports 80 and 443 without root (standalone mode)
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 StateDirectory=rproxy

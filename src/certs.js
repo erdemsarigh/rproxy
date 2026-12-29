@@ -9,10 +9,10 @@ import { Cloudflare } from './cloudflare.js';
 import { writeJson } from './config.js';
 
 const CHECK_EVERY_MS = 6 * 3600_000;
-// Let's Encrypt saatte 5 başarısız denemeye izin verir; aralıklar bunun altında kalır.
+// Let's Encrypt allows 5 failed attempts per hour; these intervals stay below that.
 const RETRY_MS = [5 * 60_000, 30 * 60_000, 2 * 3600_000, 6 * 3600_000];
 
-/** Wildcard sertifikayı DNS-01 ile alır, saklar ve yeniler. "certificate" olayıyla { key, cert } yayınlar. */
+/** Gets, stores and renews the wildcard certificate with DNS-01. Emits { key, cert } as "certificate". */
 export class CertificateManager extends EventEmitter {
   constructor(config) {
     super();
@@ -20,7 +20,7 @@ export class CertificateManager extends EventEmitter {
     this.name = `*.${config.domain}`;
     const issuer = crypto.createHash('sha256').update(config.acme.directoryUrl).digest('hex').slice(0, 8);
     const dir = path.join(config.dataDir, 'certs');
-    // Test sunucusundan alınan sertifika ve hesap, gerçek olanla karışmasın.
+    // Keep certificates and accounts from the test server apart from the real ones.
     this.certFile = path.join(dir, `${config.domain}-${issuer}.json`);
     this.accountFile = path.join(dir, `account-${issuer}.json`);
     this.failures = 0;
@@ -45,7 +45,7 @@ export class CertificateManager extends EventEmitter {
     this.timer = setTimeout(() => this.#tick(), delay).unref();
   }
 
-  /** Aynı anda gelen istekler tek yenilemeyi paylaşır. */
+  /** Concurrent calls share a single renewal. */
   renew() {
     this.pending ??= this.#issue().finally(() => (this.pending = null));
     return this.pending;
@@ -53,17 +53,17 @@ export class CertificateManager extends EventEmitter {
 
   async #issue() {
     this.status = { ...this.status, state: this.current ? 'renewing' : 'issuing', error: null };
-    console.log(`[tls] ${this.name} için sertifika isteniyor`);
+    console.log(`[tls] requesting a certificate for ${this.name}`);
     try {
       const issued = await this.#order();
       writeJson(this.certFile, issued);
       this.failures = 0;
       this.#use(issued);
-      console.log(`[tls] sertifika hazır, bitiş: ${this.status.expiresAt}`);
+      console.log(`[tls] certificate ready, expires: ${this.status.expiresAt}`);
     } catch (err) {
       this.failures++;
       this.status = { ...this.status, state: this.current ? 'valid' : 'error', error: err.message };
-      console.error(`[tls] sertifika alınamadı: ${err.message}`);
+      console.error(`[tls] could not get a certificate: ${err.message}`);
       throw err;
     }
   }
@@ -71,9 +71,9 @@ export class CertificateManager extends EventEmitter {
   async #order() {
     const { domain, acme: settings, cloudflare } = this.config;
     const cf = new Cloudflare(cloudflare.apiToken);
-    // acme-client ağ hatasını anlaşılmaz bir mesaja çevirdiği için erişimi önce kendimiz deniyoruz.
+    // acme-client turns network errors into an unclear message, so check access ourselves first.
     await fetch(settings.directoryUrl, { signal: AbortSignal.timeout(15_000) }).catch((err) => {
-      throw new Error(`ACME sunucusuna ulaşılamadı (${settings.directoryUrl}): ${err.cause?.message ?? err.message}`);
+      throw new Error(`Could not reach the ACME server (${settings.directoryUrl}): ${err.cause?.message ?? err.message}`);
     });
     const account = await this.#account();
     const client = new acme.Client({ directoryUrl: settings.directoryUrl, ...account });
@@ -87,7 +87,7 @@ export class CertificateManager extends EventEmitter {
       email: settings.email || undefined,
       termsOfServiceAgreed: true,
       challengePriority: ['dns-01'],
-      // Yerel ağdaki DNS önbelleği yanıltabileceği için yayılmayı aşağıda kendimiz bekliyoruz.
+      // DNS caches on the local network can mislead, so we wait for propagation ourselves below.
       skipChallengeVerification: true,
       challengeCreateFn: async (_authz, _challenge, value) => {
         const name = `_acme-challenge.${domain}`;
@@ -95,10 +95,10 @@ export class CertificateManager extends EventEmitter {
         await waitForTxt(name, value);
       },
       challengeRemoveFn: async () => {
-        await removeTxt?.().catch((err) => console.warn(`[tls] TXT kaydı silinemedi: ${err.message}`));
+        await removeTxt?.().catch((err) => console.warn(`[tls] could not delete the TXT record: ${err.message}`));
       },
     });
-    // Hesap adresi de saklanır; yoksa acme-client her yenilemede hesabı boş veriyle güncellemeye çalışıp reddedilir.
+    // Store the account URL too; without it acme-client tries to update the account with empty data on every renewal and is rejected.
     writeJson(this.accountFile, { accountKey: account.accountKey, accountUrl: client.getAccountUrl() });
     return { key: key.toString(), cert: cert.toString() };
   }
@@ -117,7 +117,7 @@ export class CertificateManager extends EventEmitter {
       const saved = JSON.parse(fs.readFileSync(this.certFile, 'utf8'));
       return Date.parse(new crypto.X509Certificate(saved.cert).validTo) > Date.now() ? saved : null;
     } catch (err) {
-      if (err.code !== 'ENOENT') console.warn(`[tls] kayıtlı sertifika okunamadı: ${err.message}`);
+      if (err.code !== 'ENOENT') console.warn(`[tls] could not read the saved certificate: ${err.message}`);
       return null;
     }
   }
@@ -131,7 +131,7 @@ export class CertificateManager extends EventEmitter {
       state: 'valid',
       name: this.name,
       expiresAt: new Date(to).toISOString(),
-      // Sertifika ömürleri kısaldığı için sabit gün yerine ömrün üçte ikisi.
+      // Two thirds of the lifetime instead of a fixed number of days, because lifetimes are getting shorter.
       renewAt: new Date(from + ((to - from) * 2) / 3).toISOString(),
       error: null,
     };
@@ -139,7 +139,7 @@ export class CertificateManager extends EventEmitter {
   }
 }
 
-/** Kayıt herkese açık çözümleyicide görünene kadar en fazla 90 saniye bekler. */
+/** Waits up to 90 seconds for the record to appear on public resolvers. */
 async function waitForTxt(name, value) {
   const resolver = new dns.Resolver({ timeout: 3_000, tries: 1 });
   resolver.setServers((process.env.RPROXY_DNS_SERVERS || '1.1.1.1,8.8.8.8').split(','));
@@ -149,5 +149,5 @@ async function waitForTxt(name, value) {
     if (records.some((chunks) => chunks.join('') === value)) return;
     await sleep(3_000);
   }
-  console.warn(`[tls] ${name} kaydı 90 saniyede görünmedi, yine de deneniyor`);
+  console.warn(`[tls] ${name} did not appear within 90 seconds, trying anyway`);
 }

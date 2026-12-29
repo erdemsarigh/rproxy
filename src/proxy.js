@@ -8,7 +8,7 @@ import { FailureLimiter, safeEqual, verifyPassword } from './secrets.js';
 import { isActive } from './store.js';
 import { formatHostPort, formatTarget } from './validate.js';
 
-/** Her iletilen isteğe eklenir: döngüyü yakalar ve yönetim API'sinin internete sızmasını önler. */
+/** Added to every forwarded request: catches loops and keeps the admin API from leaking to the internet. */
 export const HOP_HEADER = 'x-rproxy-hop';
 
 const CONNECT_TIMEOUT_MS = 5_000;
@@ -32,7 +32,7 @@ export class Proxy {
     this.verified = new Map();
     this.log = [];
     this.stats = new Map();
-    /** routeId -> açık bağlantıları kapatan fonksiyonlar */
+    /** routeId -> functions that close its open connections */
     this.open = new Map();
 
     const agentOptions = { keepAlive: true, keepAliveMsecs: 15_000, maxFreeSockets: 32 };
@@ -48,7 +48,7 @@ export class Proxy {
     }, 5_000).unref();
   }
 
-  /** Yayın kapatılınca WebSocket ve uzun süren yanıtlar da kesilir. */
+  /** Turning a route off also cuts WebSockets and long-running responses. */
   closeRoute(id) {
     for (const close of [...(this.open.get(id) ?? [])]) close();
   }
@@ -79,22 +79,22 @@ export class Proxy {
     return hostname.endsWith(suffix) ? this.store.active(hostname.slice(0, -suffix.length)) : null;
   }
 
-  /** İletmeden önceki ortak kontroller. Reddedilen istek için { deny } döner. */
+  /** Shared checks before forwarding. Returns { deny } for a rejected request. */
   async #admit(req) {
     const authority = req.headers[':authority'] ?? req.headers.host;
     const client = resolveClient(req.socket.remoteAddress, req.headers['x-forwarded-for'], this.isTrusted);
     const context = { authority, client, startedAt: Date.now(), method: req.method, path: req.url.split('?')[0] };
 
     if (req.headers[HOP_HEADER]) {
-      return { ...context, deny: [508, 'Yönlendirme döngüsü', 'Bu yayının hedefi yine RProxy adresini gösteriyor.'] };
+      return { ...context, deny: [508, 'Proxy loop', 'The target of this app points back to RProxy.'] };
     }
     const route = this.resolveRoute(authority);
-    if (!route) return { ...context, deny: [404, 'Bu adreste yayın yok', 'Adresi kontrol edin veya yayını açan kişiye sorun.'] };
+    if (!route) return { ...context, deny: [404, 'Nothing is published here', 'Check the address, or ask the person who shared it.'] };
 
     const auth = await this.#authorize(route, req, client.ip);
-    // Parola doğrulanırken yayın kapatılmış olabilir.
+    // The route may have been turned off while the password was being checked.
     if (this.store.active(route.subdomain) !== route) {
-      return { ...context, deny: [404, 'Bu adreste yayın yok', 'Yayın az önce değişti veya kapatıldı.'] };
+      return { ...context, deny: [404, 'Nothing is published here', 'The app was just changed or turned off.'] };
     }
     return { ...context, route, ...auth };
   }
@@ -104,11 +104,11 @@ export class Proxy {
     const cookie = readCookie(req.headers.cookie, AUTH_COOKIE);
     const header = req.headers.authorization;
     if (cookie && this.#validCookie(route, cookie)) {
-      // Tarayıcı aynı parolayı her istekte yollar; uygulamaya sızdırma. Uygulamanın kendi başlığına dokunma.
+      // The browser sends the same password with every request; do not leak it to the app. Leave the app's own header alone.
       return { dropAuthorization: /^basic /i.test(header ?? '') && this.verified.has(this.#credentialKey(route, header)) };
     }
     if (this.limiter.blocked(ip)) {
-      return { deny: [429, 'Çok fazla hatalı deneme', 'Birkaç dakika sonra tekrar deneyin.'] };
+      return { deny: [429, 'Too many failed attempts', 'Try again in a few minutes.'] };
     }
     const match = /^basic\s+([a-z0-9+/=]+)$/i.exec(header ?? '');
     if (match) {
@@ -126,7 +126,7 @@ export class Proxy {
       this.limiter.fail(ip);
     }
     return {
-      deny: [401, 'Parola gerekli', 'Bu yayın parola ile korunuyor.'],
+      deny: [401, 'Password required', 'This app is protected with a password.'],
       denyHeaders: { 'www-authenticate': 'Basic realm="RProxy", charset="UTF-8"' },
     };
   }
@@ -135,7 +135,7 @@ export class Proxy {
     return crypto.createHmac('sha256', this.store.state.cookieSecret).update(text).digest('base64url');
   }
 
-  // Parola özeti imzaya dahil olduğu için parola değişince eski çerezler geçersiz olur.
+  // The password hash is part of the signature, so changing the password invalidates old cookies.
   #signature(route, expires) {
     return this.#hmac(`${route.id}|${route.auth.username}|${route.auth.passwordHash}|${expires}`);
   }
@@ -231,7 +231,7 @@ export class Proxy {
       'content-type': 'text/html; charset=utf-8',
       'content-length': Buffer.byteLength(body),
       'cache-control': 'no-store',
-      // Okunmamış gövdeyle açık kalan HTTP/1.1 bağlantısını yeniden kullanma.
+      // Do not reuse an HTTP/1.1 connection that still has an unread body.
       ...(req.httpVersionMajor === 1 && !req.complete && { connection: 'close' }),
     });
     res.end(req.method === 'HEAD' ? undefined : body);
@@ -242,7 +242,7 @@ export class Proxy {
     const http2 = req.httpVersionMajor === 2;
     const options = this.#upstreamOptions(req, context);
     const hasBody = http2 ? !req.stream.endAfterHeaders : 'content-length' in req.headers || 'transfer-encoding' in req.headers;
-    // Uzunluğu bilinmeyen gövde her yöntemde açıkça chunked gitmeli; yoksa hedef onu ikinci bir istek sanabilir.
+    // A body of unknown length must be sent as chunked for every method, or the target may take it for a second request.
     if (hasBody && (!('content-length' in req.headers) || 'transfer-encoding' in req.headers)) {
       delete options.headers['content-length'];
       options.headers['transfer-encoding'] = 'chunked';
@@ -275,16 +275,16 @@ export class Proxy {
         response.pipe(res);
       });
       upstream.on('error', (err) => {
-        // Yanıt geldikten sonraki kopmaları yanıtın kendi olayları ele alır; hedef gövdeyi okumadan 413 dönebilir.
+        // After a response arrives, its own events handle disconnects; the target may return 413 without reading the body.
         if (finished || responded) return;
-        // Hedef, boştaki keep-alive bağlantısını tam o anda kapattıysa bir kez yenile.
+        // Retry once if the target closed the idle keep-alive connection at that very moment.
         if (!retried && !hasBody && upstream.reusedSocket && err.code === 'ECONNRESET' && RETRYABLE.has(req.method)) {
           return send(true);
         }
         const status = err.code === 'RPROXY_TIMEOUT' ? 504 : 502;
         this.#record(context, status);
         console.warn(`[proxy] ${route.subdomain} -> ${formatTarget(route)}: ${err.code ?? ''} ${err.message}`);
-        this.#sendError(req, res, status, 'Uygulamaya ulaşılamıyor', 'Yayın açık ancak arkasındaki uygulama yanıt vermiyor.');
+        this.#sendError(req, res, status, 'The app cannot be reached', 'This address is published, but the app behind it is not responding.');
       });
       if (hasBody) {
         req.pipe(upstream);
@@ -300,7 +300,7 @@ export class Proxy {
     request.on('socket', (socket) => {
       if (!socket.connecting) return;
       const timer = setTimeout(() => {
-        request.destroy(Object.assign(new Error('bağlantı zaman aşımı'), { code: 'RPROXY_TIMEOUT' }));
+        request.destroy(Object.assign(new Error('connection timed out'), { code: 'RPROXY_TIMEOUT' }));
       }, CONNECT_TIMEOUT_MS);
       const clear = () => clearTimeout(timer);
       socket.once(options.protocol === 'https:' ? 'secureConnect' : 'connect', clear);
@@ -314,7 +314,7 @@ export class Proxy {
     const headers = {};
     for (const [name, values] of Object.entries(response.headersDistinct)) {
       if (named.has(name)) continue;
-      // HTTP/1.1 istemciye chunked çerçevelemeyi Node kendisi ekler.
+      // Node adds chunked framing for HTTP/1.1 clients by itself.
       if (HOP_BY_HOP.has(name)) continue;
       headers[name] = values.length === 1 ? values[0] : values;
     }
@@ -366,7 +366,7 @@ export class Proxy {
       if (head.length) connection.write(head);
       connection.pipe(socket).pipe(connection);
     });
-    // Hedef yükseltmeyi kabul etmediyse yanıtını aktar ve bağlantıyı kapat.
+    // If the target did not accept the upgrade, pass its response on and close the connection.
     upstream.on('response', (response) => {
       this.#record(context, response.statusCode);
       response.on('error', close);
@@ -391,7 +391,7 @@ function rejectSocket(socket, status, headers = {}) {
 function rawHead(response, setCookie, closing = false) {
   let head = `HTTP/1.1 ${response.statusCode} ${response.statusMessage}\r\n`;
   for (let i = 0; i < response.rawHeaders.length; i += 2) {
-    // Node gövdeyi çözdüğü için, bağlantı kapanışıyla biten yanıtta çerçeveleme başlığı gönderilmez.
+    // Node has already decoded the body, so a response that ends with the connection gets no framing headers.
     if (closing && HOP_BY_HOP.has(response.rawHeaders[i].toLowerCase())) continue;
     head += `${response.rawHeaders[i]}: ${response.rawHeaders[i + 1]}\r\n`;
   }
@@ -400,13 +400,13 @@ function rawHead(response, setCookie, closing = false) {
   return `${head}\r\n`;
 }
 
-/** Hedefin kendi iç adresine verdiği yönlendirmeyi genel adrese çevirir. */
+/** Turns a redirect to the target's internal address into the public address. */
 function publicLocation(location, route, authority) {
   if (!/^https?:\/\//i.test(location) || !URL.canParse(location)) return location;
   const url = new URL(location);
   const port = Number(url.port) || (url.protocol === 'https:' ? 443 : 80);
   const internal = url.hostname.replace(/^\[|\]$/g, '') === route.host && port === route.port;
-  // Host başlığını koruyan uygulama, TLS'i görmediği için http:// üretebilir.
+  // An app that keeps the Host header does not see TLS and may produce http://.
   const downgraded = url.protocol === 'http:' && url.host === authority;
   return internal || downgraded ? `https://${authority}${url.pathname}${url.search}${url.hash}` : location;
 }
