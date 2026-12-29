@@ -14,6 +14,8 @@ $ rproxy expose 192.168.1.20:3000 --name demo
 
 ![The RProxy web panel, with a form to publish a target and a list of published apps](site/panel.png)
 
+**No server of your own?** [rproxy.app](https://rproxy.app) is a separate hosted service that gives a port on your computer a public HTTPS address. See the site for how to use it and the limits of the free plan. This repository is the self-hosted version and does not depend on it.
+
 **Contents:** [Features](#features) · [Requirements](#requirements) · [Choose a mode](#choose-a-mode) · [Installation](#installation) · [Usage](#usage) · [CLI reference](#cli-reference) · [HTTP API](#http-api) · [Configuration](#configuration) · [Security](#security) · [Limitations](#limitations) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
 ## Features
@@ -338,8 +340,6 @@ npm test
 | `public/` | Web panel |
 | `site/` | Landing page for [rproxy.app](https://rproxy.app) |
 | `test/` | Tests |
-
-A hosted version for sharing a local port without your own server is being built at rproxy.app. It is not released yet, and you do not need it to use this repository.
 
 Report bugs and suggest features in [Issues](https://github.com/erdemsarigh/rproxy/issues).
 
