@@ -36,7 +36,7 @@
 <section class="hero">
   <div class="intro">
     <h1>Yerel portunuzu internete açın</h1>
-    <p>Bilgisayarınızda çalışan uygulama tek komutla bir HTTPS adresi alır. Modeme, DNS’e veya sunucuya dokunmazsınız.</p>
+    <p>Bilgisayarınızda çalışan uygulama tek komutla bir HTTPS adresi alır. Modem veya güvenlik duvarı arkasında da çalışır, ikisinde de ayar yapmazsınız.</p>
   </div>
 
   <form id="builder" class="builder">
@@ -44,13 +44,13 @@
       <label>Port <input id="port" inputmode="numeric" value="3000" maxlength="5" autocomplete="off"></label>
       <label>Kullanıcı adı <input id="user" placeholder="isteğe bağlı" autocomplete="off" spellcheck="false"></label>
       <label>Parola <input id="password" placeholder="isteğe bağlı" autocomplete="off" spellcheck="false"></label>
-      <label>Ad (ücretli üyelik) <input id="name" placeholder="rastgele" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+      <label>Ad (ücretli üyelik) <input id="name" placeholder="atanır" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
     </div>
     <div class="command">
       <code id="command">npx rproxy-app 3000</code>
       <button type="submit">Kopyala</button>
     </div>
-    <p id="note" role="status">Node.js 22 veya üstü yeterli, hesap gerekmez.</p>
+    <p id="note" role="status">Ücretsiz, hesap gerekmez. Node.js 22 veya üstü yeterli.</p>
   </form>
 
   <div class="cables" aria-hidden="true">
@@ -62,8 +62,39 @@
       <path class="cable live" d="M0 50H100"/>
     </svg>
     <strong>443</strong>
-    <ul><li>p4t8w1zc6n<span>.rproxy.app</span></li><li class="on"><b id="cable-name">k7m2x9qahd</b><span>.rproxy.app</span></li><li>h3v9b5rj2y<span>.rproxy.app</span></li></ul>
+    <ul><li>web-shop<span>.rproxy.app</span></li><li class="on"><b id="cable-name">sale-api</b><span>.rproxy.app</span></li><li>cash-api<span>.rproxy.app</span></li></ul>
   </div>
+  <p class="caption">Böyle adlar ücretli üyelere özeldir. Ücretsiz adres <code>k7m2x9qahd.rproxy.app</code> gibi görünür.</p>
+</section>
+
+<section class="run">
+  <h2>Çalıştırınca ne olur</h2>
+  <div class="scene">
+    <div class="terminal">
+      <p>Terminaliniz</p>
+<pre tabindex="0"><code><i>$</i> <span id="run-command">npx rproxy-app 3000</span>
+
+  <b>https://<span id="run-name">k7m2x9qahd</span>.rproxy.app</b>  <span class="to">-&gt;  http://localhost:<span id="run-port">3000</span></span>
+
+<span id="run-access">  Anyone with this address can open it. To ask for a password: --password &lt;password&gt;</span>
+<span id="run-plan">  Browser visitors first see a warning page; API calls and webhooks do not.
+</span>  Press Ctrl+C to stop.</code></pre>
+    </div>
+    <div class="phone" role="img" aria-label="localhost:3000’deki kafe uygulamasını rproxy.app adresinden gösteren telefon">
+      <div class="bar"><svg viewBox="0 0 12 14" width="10" height="12"><path fill="currentColor" d="M2 6V4a4 4 0 0 1 8 0v2h1v8H1V6zm2 0h4V4a2 2 0 0 0-4 0z"/></svg><span id="phone-name">k7m2x9qahd</span>.rproxy.app</div>
+      <div class="shop">
+        <strong>Köşe Kahve</strong>
+        <svg viewBox="0 0 200 120"><circle cx="152" cy="34" r="17" fill="#ffd23f"/><path d="M0 92h200v28H0z" fill="#0a4a50"/><path d="M58 44h64v34a20 20 0 0 1-20 20H78a20 20 0 0 1-20-20z" fill="#fff"/><path d="M104 44h18v34a20 20 0 0 1-20 20h-8a20 20 0 0 0 10-20z" fill="#d3e2e3"/><path d="M122 52h8a12 12 0 0 1 0 24h-8" fill="none" stroke="#fff" stroke-width="7"/><ellipse cx="90" cy="44" rx="32" ry="6" fill="#5b3a26"/><path d="M78 32c-5-6 5-9 0-16M92 32c-5-6 5-9 0-16" fill="none" stroke="#9fc4c7" stroke-width="3" stroke-linecap="round"/></svg>
+        <ul><li>Flat white<b>3.80</b></li><li>Filtre kahve<b>4.20</b></li></ul>
+        <em>Sipariş ver</em>
+      </div>
+    </div>
+  </div>
+  <ul class="uses">
+    <li><b>Süren işi gösterin</b>Müşteriye adresi gönderin. Ekran görüntüsünü değil, bilgisayarınızdaki sürümü açar.</li>
+    <li><b>Webhook alın</b>Ödeme veya mesajlaşma hizmetine adresinizi verin, çağrılarını yerel kodunuzda işleyin.</li>
+    <li><b>Gerçek telefonda deneyin</b>Aynı adresi her cihazda ve her ağda HTTPS ile açın.</li>
+  </ul>
 </section>
 
 <section id="ways" class="ways">
@@ -71,7 +102,7 @@
     <h2>rproxy.app üzerinden</h2>
     <p>Kurulum ve hesap gerekmez. Komutu çalıştırın, size verilen adresi paylaşın. Komutu durdurduğunuzda adres kapanır.</p>
     <dl>
-      <div><dt>Adres</dt><dd>Boşta olan rastgele bir ad verilir. Komutu her başlattığınızda değişir.</dd></div>
+      <div><dt>Adres</dt><dd>Bilgisayarınıza bir adres atanır; komutu her çalıştırdığınızda aynı kalır.</dd></div>
       <div><dt>Kendi adınız</dt><dd>Adı seçmek ücretli üyelere özeldir: <code>adiniz.rproxy.app</code></dd></div>
       <div><dt>Erişim</dt><dd>Kullanıcı adı ve parola isteğe bağlı. Vermezseniz adresi bilen herkes açabilir.</dd></div>
     </dl>
@@ -87,6 +118,16 @@
     </dl>
     <a class="button" href="#setup">Kurulum adımları</a>
   </div>
+</section>
+
+<section class="plan">
+  <h2>rproxy.app ücretsiz plan</h2>
+  <ul>
+    <li><b>3</b>aynı anda açık adres</li>
+    <li><b>20.000</b>aylık istek</li>
+    <li><b>1 GB</b>aylık veri, gelen ve giden</li>
+  </ul>
+  <p>Sınırlar ayın 1’inde yenilenir. Sınıra ulaşınca adresiniz o güne kadar kapanır, ek ücret çıkmaz. Ücretsiz bir adresi tarayıcıda açanlar 7 günde bir önce bir uyarı sayfası görür. API çağrıları ve webhook’lar doğrudan geçer.</p>
 </section>
 
 <section class="panel">

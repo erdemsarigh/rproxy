@@ -38,7 +38,9 @@ const $ = (id) => document.getElementById(id);
 
 // --- Command builder ---
 
-const RANDOM_NAME = $('cable-name').textContent;
+const EXAMPLE_NAME = $('cable-name').textContent;
+const FREE_NAME = $('run-name').textContent;
+const OPEN_ACCESS = $('run-access').textContent;
 const DEFAULT_NOTE = $('note').textContent;
 const quote = (value) => (/^[\w.@:-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`);
 
@@ -58,15 +60,23 @@ function buildCommand() {
   if (user) parts.push(CLI.user, quote(user));
   if (password) parts.push(CLI.password, quote(password));
   if (name) parts.push(CLI.name, quote(name));
-  return { command: parts.join(' '), error, port, name };
+  return { command: parts.join(' '), error, port, user, password, name };
 }
 
 function render() {
-  const { command, error, port, name } = buildCommand();
+  const { command, error, port, user, password, name } = buildCommand();
   $('command').textContent = command;
   $('note').textContent = error || (name ? text.paidName(`${CLI.run} login ${text.key}`) : DEFAULT_NOTE);
   $('cable-port').textContent = port || '3000';
-  $('cable-name').textContent = (!error && name) || RANDOM_NAME;
+  $('cable-name').textContent = (!error && name) || EXAMPLE_NAME;
+  if (error) return;
+
+  // The terminal keeps the last valid command. Its lines are a shortened copy of the client output.
+  $('run-command').textContent = command;
+  $('run-port').textContent = port;
+  $('run-name').textContent = $('phone-name').textContent = name || FREE_NAME;
+  $('run-access').textContent = password ? `  Visitors need the password. Username: ${user || 'dev'}` : OPEN_ACCESS;
+  $('run-plan').hidden = Boolean(name);
 }
 
 $('builder').addEventListener('input', render);
