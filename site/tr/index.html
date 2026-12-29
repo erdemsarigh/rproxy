@@ -29,6 +29,7 @@
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 .8l2.2 4.6 5 .7-3.6 3.5.9 5L8 12.2l-4.5 2.4.9-5L.8 6.1l5-.7z"/></svg>
       GitHub <b data-stars hidden></b>
     </a>
+    <a class="account" href="https://account.rproxy.app/">Giriş yap / Üye ol</a>
   </nav>
 </header>
 
@@ -44,7 +45,7 @@
       <label>Port <input id="port" inputmode="numeric" value="3000" maxlength="5" autocomplete="off"></label>
       <label>Kullanıcı adı <input id="user" placeholder="isteğe bağlı" autocomplete="off" spellcheck="false"></label>
       <label>Parola <input id="password" placeholder="isteğe bağlı" autocomplete="off" spellcheck="false"></label>
-      <label>Ad (ücretli üyelik) <input id="name" placeholder="atanır" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+      <label>Ad (ücretsiz üyelik) <input id="name" placeholder="atanır" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
     </div>
     <div class="command">
       <code id="command">npx rproxy-app 3000</code>
@@ -64,7 +65,7 @@
     <strong>443</strong>
     <ul><li>web-shop<span>.rproxy.app</span></li><li class="on"><b id="cable-name">sale-api</b><span>.rproxy.app</span></li><li>cash-api<span>.rproxy.app</span></li></ul>
   </div>
-  <p class="caption">Böyle adlar ücretli üyelere özeldir. Ücretsiz adres <code>k7m2x9qahd.rproxy.app</code> gibi görünür.</p>
+  <p class="caption">Ücretsiz üye olunca böyle bir ad seçebilirsiniz. Üye değilseniz adresiniz <code>k7m2x9qahd.rproxy.app</code> gibi görünür.</p>
 </section>
 
 <section class="run">
@@ -77,8 +78,8 @@
   <b>https://<span id="run-name">k7m2x9qahd</span>.rproxy.app</b>  <span class="to">-&gt;  http://localhost:<span id="run-port">3000</span></span>
 
 <span id="run-access">  Anyone with this address can open it. To ask for a password: --password &lt;password&gt;</span>
-<span id="run-plan">  Browser visitors first see a warning page; API calls and webhooks do not.
-</span>  Press Ctrl+C to stop.</code></pre>
+  Browser visitors first see a warning page; API calls and webhooks do not.
+  Press Ctrl+C to stop.</code></pre>
     </div>
     <div class="phone" role="img" aria-label="localhost:3000’deki kafe uygulamasını rproxy.app adresinden gösteren telefon">
       <div class="bar"><svg viewBox="0 0 12 14" width="10" height="12"><path fill="currentColor" d="M2 6V4a4 4 0 0 1 8 0v2h1v8H1V6zm2 0h4V4a2 2 0 0 0-4 0z"/></svg><span id="phone-name">k7m2x9qahd</span>.rproxy.app</div>
@@ -103,7 +104,7 @@
     <p>Kurulum ve hesap gerekmez. Komutu çalıştırın, size verilen adresi paylaşın. Komutu durdurduğunuzda adres kapanır.</p>
     <dl>
       <div><dt>Adres</dt><dd>Bilgisayarınıza bir adres atanır; komutu her çalıştırdığınızda aynı kalır.</dd></div>
-      <div><dt>Kendi adınız</dt><dd>Adı seçmek ücretli üyelere özeldir: <code>adiniz.rproxy.app</code></dd></div>
+      <div><dt>Kendi adınız</dt><dd>GitHub veya Google ile <a href="https://account.rproxy.app/">üye olun</a>, adınızı seçin: <code>adiniz.rproxy.app</code></dd></div>
       <div><dt>Erişim</dt><dd>Kullanıcı adı ve parola isteğe bağlı. Vermezseniz adresi bilen herkes açabilir.</dd></div>
     </dl>
     <a class="button" href="#top">Komutu hazırla</a>

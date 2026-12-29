@@ -29,6 +29,7 @@
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 .8l2.2 4.6 5 .7-3.6 3.5.9 5L8 12.2l-4.5 2.4.9-5L.8 6.1l5-.7z"/></svg>
       GitHub <b data-stars hidden></b>
     </a>
+    <a class="account" href="https://account.rproxy.app/">Sign in / Sign up</a>
   </nav>
 </header>
 
@@ -44,7 +45,7 @@
       <label>Port <input id="port" inputmode="numeric" value="3000" maxlength="5" autocomplete="off"></label>
       <label>Username <input id="user" placeholder="optional" autocomplete="off" spellcheck="false"></label>
       <label>Password <input id="password" placeholder="optional" autocomplete="off" spellcheck="false"></label>
-      <label>Name (paid members) <input id="name" placeholder="assigned" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+      <label>Name (free account) <input id="name" placeholder="assigned" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
     </div>
     <div class="command">
       <code id="command">npx rproxy-app 3000</code>
@@ -64,7 +65,7 @@
     <strong>443</strong>
     <ul><li>web-shop<span>.rproxy.app</span></li><li class="on"><b id="cable-name">sale-api</b><span>.rproxy.app</span></li><li>cash-api<span>.rproxy.app</span></li></ul>
   </div>
-  <p class="caption">Names like these are for paid members. A free address looks like <code>k7m2x9qahd.rproxy.app</code>.</p>
+  <p class="caption">Choose a name like these with a free account. Without one, your address looks like <code>k7m2x9qahd.rproxy.app</code>.</p>
 </section>
 
 <section class="run">
@@ -77,8 +78,8 @@
   <b>https://<span id="run-name">k7m2x9qahd</span>.rproxy.app</b>  <span class="to">-&gt;  http://localhost:<span id="run-port">3000</span></span>
 
 <span id="run-access">  Anyone with this address can open it. To ask for a password: --password &lt;password&gt;</span>
-<span id="run-plan">  Browser visitors first see a warning page; API calls and webhooks do not.
-</span>  Press Ctrl+C to stop.</code></pre>
+  Browser visitors first see a warning page; API calls and webhooks do not.
+  Press Ctrl+C to stop.</code></pre>
     </div>
     <div class="phone" role="img" aria-label="A phone showing the shop app from localhost:3000 at its rproxy.app address">
       <div class="bar"><svg viewBox="0 0 12 14" width="10" height="12"><path fill="currentColor" d="M2 6V4a4 4 0 0 1 8 0v2h1v8H1V6zm2 0h4V4a2 2 0 0 0-4 0z"/></svg><span id="phone-name">k7m2x9qahd</span>.rproxy.app</div>
@@ -103,7 +104,7 @@
     <p>No setup, no account. Run the command and share the address you get. Stop the command and the address closes.</p>
     <dl>
       <div><dt>Address</dt><dd>Your computer is assigned one, and it stays the same every time you run the command.</dd></div>
-      <div><dt>Your own name</dt><dd>Choosing the name is for paid members: <code>yourname.rproxy.app</code></dd></div>
+      <div><dt>Your own name</dt><dd><a href="https://account.rproxy.app/">Sign up</a> with GitHub or Google and choose it: <code>yourname.rproxy.app</code></dd></div>
       <div><dt>Access</dt><dd>Username and password are optional. Without them, anyone who has the address can open it.</dd></div>
     </dl>
     <a class="button" href="#top">Build the command</a>

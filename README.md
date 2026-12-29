@@ -29,7 +29,7 @@ npx rproxy-app 3000
 npx rproxy-app 3000 --user guest --password secret123
 ```
 
-The address is assigned to your computer and stays the same each time. The free plan allows 3 tunnels at once, 20,000 requests and 1 GB of data a month, and shows browser visitors a warning page first. Choosing the name is for paid members. All options are on the [npm page](https://www.npmjs.com/package/rproxy-app).
+The address is assigned to your computer and stays the same each time. The free plan allows 3 tunnels at once, 20,000 requests and 1 GB of data a month, and shows browser visitors a warning page first. To choose the name, sign up for free with GitHub or Google at [account.rproxy.app](https://account.rproxy.app). All options are on the [npm page](https://www.npmjs.com/package/rproxy-app).
 
 ## Features
 
