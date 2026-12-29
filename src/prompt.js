@@ -10,7 +10,7 @@ export async function ask(question, fallback = '') {
   }
 }
 
-/** Yazılanı ekranda göstermeden sorar. */
+/** Asks without echoing the input. */
 export async function askSecret(question) {
   process.stdout.write(`${question}: `);
   const silent = new Writable({ write: (_chunk, _encoding, done) => done() });

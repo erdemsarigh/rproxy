@@ -4,7 +4,7 @@ const API = process.env.RPROXY_CF_API || 'https://api.cloudflare.com/client/v4';
 
 export class Cloudflare {
   constructor(apiToken) {
-    if (!apiToken) throw new UserError('Cloudflare API anahtarı tanımlı değil.');
+    if (!apiToken) throw new UserError('No Cloudflare API token is set.');
     this.apiToken = apiToken;
   }
 
@@ -18,17 +18,17 @@ export class Cloudflare {
         signal: AbortSignal.timeout(20_000),
       });
     } catch (err) {
-      throw new UserError(`Cloudflare API'sine ulaşılamadı: ${err.cause?.message ?? err.message}`, 502);
+      throw new UserError(`Could not reach the Cloudflare API: ${err.cause?.message ?? err.message}`, 502);
     }
     const data = await response.json().catch(() => null);
     if (!response.ok || !data?.success) {
       const reason = data?.errors?.map((e) => e.message).join('; ') || `HTTP ${response.status}`;
-      throw new UserError(`Cloudflare isteği reddedildi: ${reason}`, 502);
+      throw new UserError(`Cloudflare rejected the request: ${reason}`, 502);
     }
     return data.result;
   }
 
-  /** dev.example.com için example.com zone'unu bulur. */
+  /** Finds the zone, such as example.com for dev.example.com. */
   async zoneId(domain) {
     if (this.zone) return this.zone;
     const labels = domain.split('.');
@@ -37,10 +37,10 @@ export class Cloudflare {
       const [zone] = await this.#call('GET', `/zones?name=${encodeURIComponent(name)}`);
       if (zone) return (this.zone = zone.id);
     }
-    throw new UserError(`"${domain}" için Cloudflare zone'u bulunamadı. Anahtarın bu zone'a yetkisi var mı?`, 502);
+    throw new UserError(`No Cloudflare zone found for "${domain}". Does the token have access to it?`, 502);
   }
 
-  /** *.domain A kaydını oluşturur. Farklı bir IP'ye giden kaydı yalnızca force ile değiştirir. */
+  /** Creates the *.domain A record. Changes a record that points to a different IP only with force. */
   async ensureWildcard(domain, ip, { force = false } = {}) {
     const zone = await this.zoneId(domain);
     const name = `*.${domain}`;
@@ -52,9 +52,9 @@ export class Cloudflare {
     if (existing.length) {
       const summary = existing.map((r) => `${r.type} ${r.content}`).join(', ');
       if (!force) {
-        throw new UserError(`${name} kaydı zaten var (${summary}). ${ip} yapmak için "rproxy dns sync --force" kullanın.`, 409);
+        throw new UserError(`${name} already has a record (${summary}). To change it to ${ip}, run "rproxy dns sync --force".`, 409);
       }
-      if (existing.length > 1) throw new UserError(`${name} için birden fazla kayıt var (${summary}). Cloudflare panelinden düzeltin.`, 409);
+      if (existing.length > 1) throw new UserError(`${name} has more than one record (${summary}). Fix this in the Cloudflare dashboard.`, 409);
       await this.#call('PATCH', `/zones/${zone}/dns_records/${existing[0].id}`, { type: 'A', name, content: ip });
       return { action: 'updated', name, ip };
     }

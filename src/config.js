@@ -9,15 +9,15 @@ export const configPath = () => path.join(homeDir(), 'config.json');
 export function defaultConfig(mode) {
   return {
     domain: '',
-    // "caddy": 443'ü Caddy tutar, RProxy arkasında düz HTTP dinler.
-    // "standalone": RProxy 443'ü kendisi dinler ve wildcard sertifikayı kendisi alır.
+    // "caddy": Caddy holds port 443 and RProxy listens on plain HTTP behind it.
+    // "standalone": RProxy listens on 443 itself and gets its own wildcard certificate.
     mode,
     publicIp: null,
     proxy: {
       bind: '0.0.0.0',
       httpPort: mode === 'caddy' ? 8088 : 80,
       httpsPort: 443,
-      // X-Forwarded-For başlığına güvenilecek ağlar: IP/CIDR, "loopback", "private", "cloudflare".
+      // Networks whose X-Forwarded-For header is trusted: IP/CIDR, "loopback", "private", "cloudflare".
       trustedProxies: mode === 'caddy' ? ['loopback', 'private'] : [],
     },
     admin: {
@@ -37,16 +37,16 @@ export function loadConfig() {
     raw = fs.readFileSync(configPath(), 'utf8');
   } catch (err) {
     if (err.code !== 'ENOENT') throw err;
-    throw new UserError(`Ayar dosyası yok: ${configPath()}. Önce "rproxy init" çalıştırın.`);
+    throw new UserError(`No configuration file: ${configPath()}. Run "rproxy init" first.`);
   }
   let saved;
   try {
     saved = JSON.parse(raw);
   } catch (err) {
-    throw new UserError(`${configPath()} geçerli JSON değil: ${err.message}`);
+    throw new UserError(`${configPath()} is not valid JSON: ${err.message}`);
   }
   if (!['caddy', 'standalone'].includes(saved.mode)) {
-    throw new UserError(`${configPath()}: "mode" değeri "caddy" veya "standalone" olmalı.`);
+    throw new UserError(`${configPath()}: "mode" must be "caddy" or "standalone".`);
   }
   const base = defaultConfig(saved.mode);
   const config = { ...base, ...saved };
@@ -56,7 +56,7 @@ export function loadConfig() {
   return config;
 }
 
-/** Yarım yazılmış dosya bırakmamak için geçici dosyaya yazıp yeniden adlandırır. */
+/** Writes to a temporary file and renames it, so that no half-written file is left behind. */
 function writePrivateFile(file, content) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   const tmp = `${file}.${process.pid}.tmp`;

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 
-/** Wildcard kaydın internetten nasıl göründüğünü, rastgele bir isim sorarak ölçer. */
+/** Checks how the wildcard record looks from the internet by resolving a random name. */
 export async function checkWildcard(domain, publicIp) {
   const resolver = new dns.Resolver({ timeout: 3_000, tries: 1 });
   resolver.setServers((process.env.RPROXY_DNS_SERVERS || '1.1.1.1,8.8.8.8').split(','));

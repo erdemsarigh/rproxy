@@ -2,7 +2,7 @@ import net from 'node:net';
 
 const TTL_MS = 4_000;
 
-/** Hedef portlara TCP bağlantısı deneyerek uygulamanın ayakta olup olmadığını söyler. */
+/** Tells whether an app is up by trying a TCP connection to its port. */
 export class HealthChecker {
   #cache = new Map();
 

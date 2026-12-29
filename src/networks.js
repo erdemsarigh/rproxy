@@ -3,9 +3,9 @@ import { UserError } from './validate.js';
 
 const NAMED = {
   loopback: ['127.0.0.0/8', '::1/128'],
-  // 100.64.0.0/10: Tailscale ve benzeri CGNAT adresleri.
+  // 100.64.0.0/10: CGNAT addresses, used by Tailscale and others.
   private: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10', '169.254.0.0/16', 'fc00::/7', 'fe80::/10'],
-  // Kaynak: https://www.cloudflare.com/ips/
+  // Source: https://www.cloudflare.com/ips/
   cloudflare: [
     '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18',
     '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17',
@@ -20,7 +20,7 @@ export function normalizeIp(ip) {
   return text.toLowerCase().startsWith('::ffff:') && net.isIPv4(text.slice(7)) ? text.slice(7) : text;
 }
 
-/** IP/CIDR ve adlandırılmış ağ listesinden bir üyelik sorgusu üretir. */
+/** Builds a membership check from a list of IPs, CIDRs and named networks. */
 export function networkMatcher(entries) {
   const list = new net.BlockList();
   for (const cidr of entries.flatMap((entry) => NAMED[entry] ?? [entry])) {
@@ -29,7 +29,7 @@ export function networkMatcher(entries) {
     const bits = version === 4 ? 32 : 128;
     const length = prefix === undefined ? bits : Number(prefix);
     if (!version || !Number.isInteger(length) || length < 0 || length > bits) {
-      throw new UserError(`Geçersiz ağ tanımı: "${cidr}"`);
+      throw new UserError(`Invalid network: "${cidr}"`);
     }
     list.addSubnet(address, length, `ipv${version}`);
   }
@@ -41,8 +41,8 @@ export function networkMatcher(entries) {
 }
 
 /**
- * Gerçek istemci adresini bulur. X-Forwarded-For yalnızca bağlantı güvenilen bir
- * proxy'den geldiyse, sağdan sola ve ilk güvenilmeyen adrese kadar okunur.
+ * Finds the real client address. X-Forwarded-For is read only when the connection comes
+ * from a trusted proxy, from right to left, up to the first untrusted address.
  */
 export function resolveClient(remoteAddress, forwardedFor, isTrusted) {
   const remote = normalizeIp(remoteAddress);

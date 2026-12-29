@@ -14,8 +14,6 @@ $ rproxy expose 192.168.1.20:3000 --name demo
 
 ![The RProxy web panel, with a form to publish a target and a list of published apps](site/panel.png)
 
-> The web panel, the CLI messages and the visitor error pages are currently in Turkish. Command and option names are in English, as shown below.
-
 **Contents:** [Features](#features) · [Requirements](#requirements) · [Choose a mode](#choose-a-mode) · [Installation](#installation) · [Usage](#usage) · [CLI reference](#cli-reference) · [HTTP API](#http-api) · [Configuration](#configuration) · [Security](#security) · [Limitations](#limitations) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
 ## Features

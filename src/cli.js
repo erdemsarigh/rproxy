@@ -12,37 +12,37 @@ import { startServer } from './server.js';
 import { Store } from './store.js';
 import { UserError, formatHostPort, formatTarget, parseDomain, parseTarget } from './validate.js';
 
-const HELP = `RProxy: yerel uygulamaları HTTPS subdomain olarak internete açar
+const HELP = `RProxy: publish local apps on the internet as HTTPS subdomains
 
-Yayınlama
-  rproxy expose <hedef> [seçenekler]   Yeni yayın aç
-      <hedef>: 3000 (bu makine), 192.168.1.20:3000 veya https://192.168.1.20:8443
-      -n, --name <ad>          Subdomain (verilmezse rastgele)
-      -p, --password <parola>  Ziyaretçiden parola iste
-      -u, --user <ad>          Parola ile birlikte kullanıcı adı (varsayılan: dev)
-      -e, --expires <süre>     Süre dolunca kapat: 30m, 2h, 7d
-      -d, --description <not>  Açıklama
-          --host-header target Uygulamaya kendi adresini Host olarak gönder (Vite vb.)
-          --insecure           Hedefin HTTPS sertifikasını doğrulama
-  rproxy list                          Yayınları listele
-  rproxy update <ad> [seçenekler]      expose seçenekleri + --target, --no-password, --no-expires, --secure
-  rproxy enable|disable <ad>           Yayını aç / kapat
-  rproxy remove <ad>                   Yayını sil
-  rproxy logs [ad]                     Son istekler
+Publishing
+  rproxy expose <target> [options]     Publish an app
+      <target>: 3000 (this machine), 192.168.1.20:3000 or https://192.168.1.20:8443
+      -n, --name <name>        Subdomain (random if omitted)
+      -p, --password <pass>    Ask visitors for a password
+      -u, --user <name>        Username that goes with the password (default: dev)
+      -e, --expires <time>     Close after this time: 30m, 2h, 7d
+      -d, --description <text> A note shown in the panel
+          --host-header target Send the app its own address as Host (for Vite etc.)
+          --insecure           Do not verify the target's HTTPS certificate
+  rproxy list                          List published apps
+  rproxy update <name> [options]       expose options + --target, --no-password, --no-expires, --secure
+  rproxy enable|disable <name>         Turn an app on / off
+  rproxy remove <name>                 Delete a published app
+  rproxy logs [name]                   Recent requests
 
-Kurulum
-  rproxy init                          Sunucuyu ilk kez ayarla
-  rproxy serve                         Sunucuyu çalıştır
-  rproxy caddy [--host <ip>]           Caddyfile'a eklenecek bölümü yazdır
-  rproxy login <http://sunucu:7080>    Bu makinedeki CLI'ı sunucuya bağla
-  rproxy logout                        Bağlantıyı kaldır
-  rproxy status                        Sertifika ve DNS durumu
-  rproxy dns sync [--force]            Cloudflare'de *.domain A kaydını oluştur
-  rproxy cert renew                    Sertifikayı hemen yenile
-  rproxy passwd                        Yönetim parolasını değiştir
-  rproxy reset-password                Parola unutulduysa, sunucuda ve servis kapalıyken
+Setup
+  rproxy init                          Configure the server for the first time
+  rproxy serve                         Run the server
+  rproxy caddy [--host <ip>]           Print the section to add to your Caddyfile
+  rproxy login <http://server:7080>    Connect this machine's CLI to a server
+  rproxy logout                        Disconnect
+  rproxy status                        Certificate and DNS status
+  rproxy dns sync [--force]            Create the *.domain A record in Cloudflare
+  rproxy cert renew                    Renew the certificate now
+  rproxy passwd                        Change the admin password
+  rproxy reset-password                For a forgotten password: on the server, with the service stopped
 
-list, logs, status ve expose komutlarında --json kullanılabilir.
+list, logs, status and expose accept --json.
 `;
 
 const routeOptions = {
@@ -92,7 +92,7 @@ export async function main(argv) {
   }
   const [run, options] = COMMANDS[ALIASES[first] ?? first] ?? [];
   if (!run) {
-    console.error(`Bilinmeyen komut: ${first}. Komutlar için: rproxy help`);
+    console.error(`Unknown command: ${first}. For a list of commands: rproxy help`);
     return 1;
   }
   try {
@@ -101,16 +101,16 @@ export async function main(argv) {
     return 0;
   } catch (err) {
     if (!(err instanceof UserError) && !err.code?.startsWith('ERR_PARSE_ARGS')) throw err;
-    console.error(`Hata: ${err.message}`);
+    console.error(`Error: ${err.message}`);
     return 1;
   }
 }
 
-// --- Sunucu tarafı ---
+// --- Server side ---
 
 async function init({ values }) {
   if (fs.existsSync(configPath()) && !values.force) {
-    throw new UserError(`${configPath()} zaten var. Baştan ayarlamak için --force ekleyin (yayınlar korunur).`);
+    throw new UserError(`${configPath()} already exists. Add --force to configure it again (published apps are kept).`);
   }
   const interactive = Boolean(process.stdin.isTTY);
   const get = async (option, question, fallback, secret) => {
@@ -119,21 +119,21 @@ async function init({ values }) {
     return secret ? askSecret(question) : ask(question, fallback);
   };
 
-  const domain = parseDomain(await get('domain', 'Alan adı (yayınlar bunun altında açılır, ör. dev.example.com)', ''));
+  const domain = parseDomain(await get('domain', 'Domain (apps are published under it, e.g. dev.example.com)', ''));
   if (interactive && !values.mode) {
-    console.log("\n  caddy       443'ü mevcut Caddy tutar, RProxy arkasında çalışır\n  standalone  RProxy 443'ü kendisi dinler (Cloudflare API anahtarı gerekir)\n");
+    console.log("\n  caddy       Your existing Caddy holds port 443, RProxy runs behind it\n  standalone  RProxy listens on 443 itself (needs a Cloudflare API token)\n");
   }
-  const mode = await get('mode', 'Çalışma biçimi', 'caddy');
-  if (!['caddy', 'standalone'].includes(mode)) throw new UserError('Çalışma biçimi "caddy" veya "standalone" olmalı.');
-  const publicIp = await get('public-ip', 'Statik IP adresiniz (boş bırakılabilir)', '');
-  if (publicIp && !net.isIPv4(publicIp)) throw new UserError(`Geçersiz IPv4 adresi: ${publicIp}`);
-  const optional = mode === 'caddy' ? ', isteğe bağlı' : '';
-  const apiToken = await get('cf-token', `Cloudflare API anahtarı (Zone:Read + DNS:Edit${optional})`, '', true);
+  const mode = await get('mode', 'Mode', 'caddy');
+  if (!['caddy', 'standalone'].includes(mode)) throw new UserError('The mode must be "caddy" or "standalone".');
+  const publicIp = await get('public-ip', 'Your static IP address (can be left empty)', '');
+  if (publicIp && !net.isIPv4(publicIp)) throw new UserError(`Invalid IPv4 address: ${publicIp}`);
+  const optional = mode === 'caddy' ? ', optional' : '';
+  const apiToken = await get('cf-token', `Cloudflare API token (Zone:Read + DNS:Edit${optional})`, '', true);
   if (mode === 'standalone' && !apiToken && !process.env.RPROXY_CF_TOKEN) {
-    throw new UserError('standalone biçiminde wildcard sertifika için Cloudflare API anahtarı gerekir.');
+    throw new UserError('standalone mode needs a Cloudflare API token for the wildcard certificate.');
   }
-  const email = mode === 'standalone' ? await get('email', "Let's Encrypt için e-posta (isteğe bağlı)", '') : '';
-  const password = checkAdminPassword(values.password ?? (interactive ? await newPassword('Yönetim parolası') : ''));
+  const email = mode === 'standalone' ? await get('email', "Email for Let's Encrypt (optional)", '') : '';
+  const password = checkAdminPassword(values.password ?? (interactive ? await newPassword('Admin password') : ''));
 
   const config = defaultConfig(mode);
   Object.assign(config, { domain, publicIp: publicIp || null });
@@ -145,28 +145,28 @@ async function init({ values }) {
   await store.setPassword(password);
   writeJson(configPath(), config);
   writeJson(clientPath(), { url: `http://127.0.0.1:${config.admin.port}`, token: store.addToken(os.hostname()) });
-  console.log(`\nAyarlar yazıldı: ${configPath()}`);
+  console.log(`\nConfiguration written: ${configPath()}`);
 
   if (apiToken && publicIp) {
     try {
       printDns(await new Cloudflare(apiToken).ensureWildcard(domain, publicIp));
     } catch (err) {
       if (!(err instanceof UserError)) throw err;
-      console.warn(`DNS kaydı ayarlanamadı: ${err.message}`);
+      console.warn(`Could not set the DNS record: ${err.message}`);
     }
   } else {
-    console.log(`DNS: *.${domain} için statik IP'nize giden bir A kaydı ekleyin.`);
+    console.log(`DNS: add an A record for *.${domain} that points to your static IP.`);
   }
-  if (mode === 'caddy') console.log(`\nCaddyfile'a eklenecekler:\n\n${caddySnippet(config)}`);
-  console.log('Sunucuyu başlatmak için: rproxy serve');
+  if (mode === 'caddy') console.log(`\nAdd to your Caddyfile:\n\n${caddySnippet(config)}`);
+  console.log('To start the server: rproxy serve');
 }
 
 async function serve() {
   const config = loadConfig();
   const server = await startServer(config);
-  console.log(`RProxy çalışıyor: *.${config.domain}`);
-  console.log(`  proxy   ${config.mode === 'caddy' ? `http://${config.proxy.bind}:${server.ports.http} (Caddy arkasında)` : `https :${server.ports.https}, http :${server.ports.http}`}`);
-  console.log(`  yönetim http://${config.admin.bind === '0.0.0.0' ? lanAddress() : config.admin.bind}:${server.ports.admin}`);
+  console.log(`RProxy is running: *.${config.domain}`);
+  console.log(`  proxy   ${config.mode === 'caddy' ? `http://${config.proxy.bind}:${server.ports.http} (behind Caddy)` : `https :${server.ports.https}, http :${server.ports.http}`}`);
+  console.log(`  admin   http://${config.admin.bind === '0.0.0.0' ? lanAddress() : config.admin.bind}:${server.ports.admin}`);
   const stop = async () => {
     await server.close();
     process.exit(0);
@@ -185,11 +185,11 @@ function caddy({ values }) {
 
 async function resetPassword({ values }) {
   const config = loadConfig();
-  if (await isListening(config.admin.port)) throw new UserError('Önce RProxy servisini durdurun.');
+  if (await isListening(config.admin.port)) throw new UserError('Stop the RProxy service first.');
   const store = new Store(config.dataDir);
-  await store.setPassword(checkAdminPassword(values.password ?? (await newPassword('Yeni yönetim parolası'))));
+  await store.setPassword(checkAdminPassword(values.password ?? (await newPassword('New admin password'))));
   writeJson(clientPath(), { url: `http://127.0.0.1:${config.admin.port}`, token: store.addToken(os.hostname()) });
-  console.log('Parola değişti. Diğer makinelerde "rproxy login" yeniden gerekli.');
+  console.log('Password changed. Run "rproxy login" again on your other machines.');
 }
 
 function isListening(port) {
@@ -201,12 +201,12 @@ function isListening(port) {
 }
 
 async function newPassword(label) {
-  const password = checkAdminPassword(await askSecret(`${label} (en az 10 karakter)`));
-  if ((await askSecret('Tekrar')) !== password) throw new UserError('Parolalar aynı değil.');
+  const password = checkAdminPassword(await askSecret(`${label} (at least 10 characters)`));
+  if ((await askSecret('Repeat')) !== password) throw new UserError('The passwords do not match.');
   return password;
 }
 
-// --- API istemcisi ---
+// --- API client ---
 
 const clientPath = () => path.join(homeDir(), 'cli.json');
 
@@ -215,7 +215,7 @@ function client() {
     return JSON.parse(fs.readFileSync(clientPath(), 'utf8'));
   } catch (err) {
     if (err.code !== 'ENOENT') throw err;
-    throw new UserError('CLI bir sunucuya bağlı değil. Örnek: rproxy login http://192.168.1.10:7080');
+    throw new UserError('The CLI is not connected to a server. Example: rproxy login http://192.168.1.10:7080');
   }
 }
 
@@ -228,36 +228,36 @@ async function api(method, pathname, body, { url, token } = client()) {
       body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
     });
   } catch (err) {
-    throw new UserError(`${url} adresine ulaşılamadı (${err.cause?.code ?? err.message}). RProxy çalışıyor mu?`);
+    throw new UserError(`Could not reach ${url} (${err.cause?.code ?? err.message}). Is RProxy running?`);
   }
   const data = await response.json().catch(() => null);
-  if (response.status === 401) throw new UserError(`Oturum geçersiz. Yeniden bağlanın: rproxy login ${url}`);
-  if (!response.ok) throw new UserError(data?.error ?? `Sunucu HTTP ${response.status} döndürdü.`);
+  if (response.status === 401) throw new UserError(`The session is not valid. Connect again: rproxy login ${url}`);
+  if (!response.ok) throw new UserError(data?.error ?? `The server returned HTTP ${response.status}.`);
   return data;
 }
 
 function required(positionals, what) {
-  if (!positionals[0]) throw new UserError(`${what} gerekli. Yardım: rproxy help`);
+  if (!positionals[0]) throw new UserError(`${what} is required. Help: rproxy help`);
   return positionals[0];
 }
 
 async function login({ values, positionals }) {
-  const input = required(positionals, 'Sunucu adresi');
+  const input = required(positionals, 'A server address');
   const url = /^https?:\/\//.test(input) ? input : `http://${input}`;
-  if (!URL.canParse(url)) throw new UserError(`Geçersiz adres: ${input}`);
-  const password = values.password ?? (await askSecret('Yönetim parolası'));
+  if (!URL.canParse(url)) throw new UserError(`Invalid address: ${input}`);
+  const password = values.password ?? (await askSecret('Admin password'));
   const { token, domain } = await api('POST', '/api/login', { password, cli: true, label: os.hostname() }, { url });
   writeJson(clientPath(), { url, token });
-  console.log(`Bağlandı: *.${domain}`);
+  console.log(`Connected: *.${domain}`);
 }
 
 async function logout() {
   await api('POST', '/api/logout');
   fs.rmSync(clientPath());
-  console.log('Bağlantı kaldırıldı.');
+  console.log('Disconnected.');
 }
 
-/** Yalnızca port verilince hedef bu makinedir: sunucuya giderken kullandığımız yerel adres. */
+/** With only a port, the target is this machine: the local address we use to reach the server. */
 async function resolveOwnTarget(text) {
   const target = parseTarget(text);
   if (target.host) return text;
@@ -268,7 +268,7 @@ async function resolveOwnTarget(text) {
       resolve(socket.localAddress.replace(/^::ffff:/, ''));
       socket.destroy();
     });
-    socket.once('error', (err) => reject(new UserError(`RProxy sunucusuna ulaşılamadı: ${err.message}`)));
+    socket.once('error', (err) => reject(new UserError(`Could not reach the RProxy server: ${err.message}`)));
   });
   return formatHostPort(address, target.port);
 }
@@ -287,20 +287,20 @@ function routeInput(values) {
 }
 
 async function expose({ values, positionals }) {
-  const target = await resolveOwnTarget(required(positionals, 'Hedef'));
+  const target = await resolveOwnTarget(required(positionals, 'A target'));
   const route = await api('POST', '/api/routes', { ...routeInput(values), target });
   if (values.json) return console.log(JSON.stringify(route, null, 2));
   console.log(`${route.url}  ->  ${route.target}`);
-  if (route.expiresAt) console.log(`Kapanış: ${new Date(route.expiresAt).toLocaleString('tr-TR')}`);
-  if (!route.auth) console.log('Bu adres internetteki herkese açık. Parola eklemek için: rproxy update ' + `${route.subdomain} -p <parola>`);
+  if (route.expiresAt) console.log(`Expires: ${new Date(route.expiresAt).toLocaleString('en-GB')}`);
+  if (!route.auth) console.log(`Anyone on the internet can open this address. To add a password: rproxy update ${route.subdomain} -p <password>`);
   await warnIfDown(route);
 }
 
 async function warnIfDown(route) {
   const { ok } = (await api('GET', `/api/health?route=${route.id}`))[route.id];
   if (ok) return;
-  console.warn(`Uyarı: sunucu ${formatHostPort(route.host, route.port)} adresine bağlanamıyor. Uygulama çalışıyor mu,`
-    + ' yalnızca localhost yerine 0.0.0.0 dinliyor mu ve güvenlik duvarı porta izin veriyor mu?');
+  console.warn(`Warning: the server cannot connect to ${formatHostPort(route.host, route.port)}. Is the app running,`
+    + ' is it listening on 0.0.0.0 and not only on localhost, and does the firewall allow the port?');
 }
 
 async function update({ values, positionals }) {
@@ -309,35 +309,35 @@ async function update({ values, positionals }) {
   if (values.secure) input.insecureTls = false;
   if (values['no-password']) input.auth = null;
   if (values['no-expires']) input.expiresIn = null;
-  if (!Object.keys(input).length) throw new UserError('Değiştirilecek bir seçenek verin. Yardım: rproxy help');
+  if (!Object.keys(input).length) throw new UserError('Give at least one option to change. Help: rproxy help');
   const route = await api('PATCH', routePath(positionals), input);
-  console.log(`Güncellendi: ${route.url}  ->  ${route.target}`);
+  console.log(`Updated: ${route.url}  ->  ${route.target}`);
   await warnIfDown(route);
 }
 
-const routePath = (positionals) => `/api/routes/${encodeURIComponent(required(positionals, 'Yayın adı'))}`;
+const routePath = (positionals) => `/api/routes/${encodeURIComponent(required(positionals, 'An app name'))}`;
 
 async function toggle({ positionals }, enabled) {
   const route = await api('PATCH', routePath(positionals), { enabled });
-  console.log(`${enabled ? 'Açıldı' : 'Kapatıldı'}: ${route.url}`);
-  if (enabled && route.expired) console.warn('Uyarı: yayının süresi dolmuş. Uzatmak için: rproxy update ' + `${route.subdomain} --expires 2h`);
+  console.log(`${enabled ? 'Turned on' : 'Turned off'}: ${route.url}`);
+  if (enabled && route.expired) console.warn(`Warning: this app has expired. To extend it: rproxy update ${route.subdomain} --expires 2h`);
 }
 
 async function remove({ positionals }) {
   const route = await api('DELETE', routePath(positionals));
-  console.log(`Silindi: ${route.url}`);
+  console.log(`Deleted: ${route.url}`);
 }
 
 async function list({ values }) {
   const [routes, health] = await Promise.all([api('GET', '/api/routes'), api('GET', '/api/health')]);
   if (values.json) return console.log(JSON.stringify(routes.map((r) => ({ ...r, reachable: health[r.id]?.ok ?? null })), null, 2));
-  if (!routes.length) return console.log('Yayın yok. Örnek: rproxy expose 192.168.1.20:3000 --name demo');
-  printTable(['ADRES', 'HEDEF', 'DURUM', 'PAROLA', 'KAPANIŞ'], routes.map((r) => [
+  if (!routes.length) return console.log('Nothing published. Example: rproxy expose 192.168.1.20:3000 --name demo');
+  printTable(['ADDRESS', 'TARGET', 'STATUS', 'PASSWORD', 'EXPIRES'], routes.map((r) => [
     r.url,
     formatTarget(r),
-    r.expired ? 'süresi doldu' : !r.enabled ? 'kapalı' : health[r.id]?.ok ? 'yayında' : 'hedef yanıtsız',
+    r.expired ? 'expired' : !r.enabled ? 'off' : health[r.id]?.ok ? 'live' : 'target down',
     r.auth ? r.auth.username : '-',
-    r.expiresAt ? new Date(r.expiresAt).toLocaleString('tr-TR') : '-',
+    r.expiresAt ? new Date(r.expiresAt).toLocaleString('en-GB') : '-',
   ]));
 }
 
@@ -345,54 +345,54 @@ async function logs({ values, positionals }) {
   const query = positionals[0] ? `?route=${encodeURIComponent(positionals[0])}` : '';
   const entries = (await api('GET', `/api/logs${query}`)).toReversed();
   if (values.json) return console.log(JSON.stringify(entries, null, 2));
-  if (!entries.length) return console.log('Henüz istek yok.');
+  if (!entries.length) return console.log('No requests yet.');
   for (const e of entries) {
-    console.log(`${new Date(e.time).toLocaleTimeString('tr-TR')}  ${e.status}  ${e.method.padEnd(6)} ${e.host}${e.path}  ${e.ms} ms  ${e.ip}`);
+    console.log(`${new Date(e.time).toLocaleTimeString('en-GB')}  ${e.status}  ${e.method.padEnd(6)} ${e.host}${e.path}  ${e.ms} ms  ${e.ip}`);
   }
 }
 
 async function status({ values }) {
   const [info, dns] = await Promise.all([api('GET', '/api/status'), api('GET', '/api/dns')]);
   if (values.json) return console.log(JSON.stringify({ ...info, dns }, null, 2));
-  console.log(`Alan adı    *.${info.domain}`);
-  console.log(`Biçim       ${info.mode === 'caddy' ? "Caddy arkasında" : 'tek başına'}`);
-  console.log(`DNS         ${describeDns(dns)}`);
+  console.log(`Domain       *.${info.domain}`);
+  console.log(`Mode         ${info.mode === 'caddy' ? 'behind Caddy' : 'standalone'}`);
+  console.log(`DNS          ${describeDns(dns)}`);
   const cert = info.certificate;
-  console.log(`Sertifika   ${!cert ? "Caddy yönetiyor" : cert.expiresAt ? `geçerli, bitiş ${new Date(cert.expiresAt).toLocaleDateString('tr-TR')}` : cert.state === 'error' ? 'alınamadı' : 'alınıyor'}`);
-  if (cert?.error) console.log(`            ${cert.error}`);
+  console.log(`Certificate  ${!cert ? 'managed by Caddy' : cert.expiresAt ? `valid, expires ${new Date(cert.expiresAt).toLocaleDateString('en-GB')}` : cert.state === 'error' ? 'failed' : 'requesting'}`);
+  if (cert?.error) console.log(`             ${cert.error}`);
 }
 
 function describeDns(dns) {
-  if (dns.error === 'missing') return 'wildcard kaydı yok';
-  if (dns.error) return 'denetlenemedi (DNS sunucusuna ulaşılamadı)';
-  return dns.ok ? `tamam (${dns.addresses.join(', ')})` : `farklı adrese gidiyor: ${dns.addresses.join(', ')} (beklenen ${dns.expected})`;
+  if (dns.error === 'missing') return 'no wildcard record';
+  if (dns.error) return 'could not check (DNS server unreachable)';
+  return dns.ok ? `OK (${dns.addresses.join(', ')})` : `points to a different address: ${dns.addresses.join(', ')} (expected ${dns.expected})`;
 }
 
 async function dnsSync({ values, positionals }) {
-  if (positionals[0] !== 'sync') throw new UserError('Kullanım: rproxy dns sync [--force]');
+  if (positionals[0] !== 'sync') throw new UserError('Usage: rproxy dns sync [--force]');
   printDns(await api('POST', '/api/dns/sync', { force: Boolean(values.force) }));
 }
 
 function printDns({ action, name, ip }) {
-  const verb = { created: 'oluşturuldu', updated: 'güncellendi', unchanged: 'zaten doğru' }[action];
-  console.log(`DNS: ${name} -> ${ip} ${verb}.`);
+  const verb = { created: 'created', updated: 'updated', unchanged: 'already correct' }[action];
+  console.log(`DNS: ${name} -> ${ip}, ${verb}.`);
 }
 
 async function certRenew({ positionals }) {
-  if (positionals[0] !== 'renew') throw new UserError('Kullanım: rproxy cert renew');
-  console.log('Sertifika isteniyor, bu bir iki dakika sürebilir...');
+  if (positionals[0] !== 'renew') throw new UserError('Usage: rproxy cert renew');
+  console.log('Requesting a certificate, this can take a minute or two...');
   const cert = await api('POST', '/api/cert/renew');
-  console.log(`Sertifika hazır, bitiş ${new Date(cert.expiresAt).toLocaleDateString('tr-TR')}.`);
+  console.log(`Certificate ready, expires ${new Date(cert.expiresAt).toLocaleDateString('en-GB')}.`);
 }
 
 async function passwd() {
   const { url } = client();
-  const current = await askSecret('Şimdiki parola');
-  const next = await newPassword('Yeni parola');
+  const current = await askSecret('Current password');
+  const next = await newPassword('New password');
   await api('POST', '/api/password', { current, next });
   const { token } = await api('POST', '/api/login', { password: next, cli: true, label: os.hostname() }, { url });
   writeJson(clientPath(), { url, token });
-  console.log('Parola değişti. Diğer oturumlar kapatıldı.');
+  console.log('Password changed. Other sessions were signed out.');
 }
 
 function printTable(header, rows) {
