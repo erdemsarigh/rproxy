@@ -1,0 +1,270 @@
+# RProxy
+
+> RProxy gives an app running on a local port a public HTTPS address. One command, `npx --yes rproxy-app 3000`, publishes `http://localhost:3000` as `https://<name>.rproxy.app`, with no account, router, firewall or DNS setup. It is open source (MIT) and can also run on your own server and domain.
+
+This file teaches AI agents how to use RProxy. Follow it like a skill: check the rules, run the command, read the address from the output, verify it, and stop the tunnel when the work is done.
+
+Use RProxy when the user wants to:
+
+- open a local app from a phone, another computer or another network
+- show work in progress to someone else
+- receive webhooks (payments, chat, Git hosting) in local code
+- get an HTTPS address for OAuth callbacks or for testing a local app
+
+Do not use it for raw TCP or UDP (SSH, databases, game servers), for permanent production hosting, or for sensitive data: the service decrypts traffic in order to route it.
+
+There are two ways to use it:
+
+- Hosted, at rproxy.app: the npm package `rproxy-app`. Use this unless the user says otherwise. Sections 1 to 9.
+- Self-hosted, on the user's own server and domain: the `rproxy` command. Section 10.
+
+## 1. Rules for agents
+
+1. Publishing a port puts it on the public internet. Do it only when the user asked for it, and only for the port they mean. Never publish a database, an admin tool or a directory of files without asking first.
+2. Without a password, anyone who has the address can open the app. Use a password for anything that is not meant to be public. Development servers can reveal source code and error details.
+3. Keep passwords and membership keys out of logs, commits, code and chat. Prefer the environment variables `RPROXY_PASSWORD` and `RPROXY_KEY` to command-line options. Do not ask the user to paste a key into the chat.
+4. Tell the user the public address, whether it has a password, and that it is open until the command stops.
+5. Stop the tunnel when the task is done (section 3), and check that it is closed.
+6. Do not send requests in a loop. Every request counts toward a monthly limit.
+
+## 2. Publish a local port
+
+Requirements: Node.js 22 or newer, and an app that is already running. The app only needs to listen on `localhost`.
+
+Check the app first:
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' http://localhost:3000/
+```
+
+The command stays in the foreground for as long as the port is published, so run it in the background and write its output to a file:
+
+```bash
+npx --yes rproxy-app 3000 > rproxy.log 2>&1 &
+```
+
+Within a few seconds the file contains either the address or a line that starts with `Error:`. Wait for one of the two:
+
+```bash
+for i in $(seq 30); do grep -qE '^Error|\.rproxy\.app  ->' rproxy.log && break; sleep 1; done
+cat rproxy.log
+```
+
+Output when it works:
+
+```
+  https://k7m2x9qahd.rproxy.app  ->  http://localhost:3000
+
+  Anyone with this address can open it. To ask for a password: --password <password>
+  Browser visitors first see a warning page; API calls and webhooks do not.
+  Free plan this month: 0 of 20,000 requests, 0 MB of 1 GB. Resets on January 1.
+  Press Ctrl+C to stop.
+```
+
+Verify it from outside:
+
+```bash
+curl -sS -i https://k7m2x9qahd.rproxy.app/
+```
+
+If the connection drops, the client reconnects by itself and prints `Connected again.` If it prints `the address has changed`, read the new address and tell the user.
+
+## 3. Stop
+
+In a terminal, press Ctrl+C. For a command running in the background, on Linux or macOS:
+
+```bash
+pkill -f 'rproxy-app 3000'
+```
+
+Do not only kill the process ID of `npx`: the tunnel can keep running as its child process and the port stays public. To be sure, open the address again. A closed tunnel answers 404 with "Nothing is published here".
+
+After an `Error:` line from the server, version 0.2.0 may print the error without exiting. End it with `pkill -9 -f 'rproxy-app 3000'` before you try again.
+
+## 4. Command reference
+
+```
+npx --yes rproxy-app <target> [options]
+```
+
+Target:
+
+- `3000`: `http://localhost:3000`
+- `192.168.1.20:3000`: an app on another machine that this computer can reach
+- `https://localhost:8443`: an app that itself uses HTTPS; self-signed certificates are accepted
+
+Options:
+
+- `-p, --password <password>`: ask visitors for a password, 6 characters or more
+- `-u, --user <username>`: the username that goes with it, `dev` by default; it cannot contain `:` and needs a password
+- `-n, --name <name>`: choose the address, `https://<name>.rproxy.app`; needs a free account (section 6)
+- `--host-header target`: send the app its own address as `Host` instead of the public one
+- `-h, --help` and `-v, --version`
+
+Other commands:
+
+- `npx --yes rproxy-app login <key>`: save a membership key on this computer; without `<key>` it asks for it in the terminal and hides the input
+- `npx --yes rproxy-app account`: show the membership, this month's usage and the reserved names
+- `npx --yes rproxy-app logout`: remove the key from this computer
+
+Environment variables:
+
+- `RPROXY_PASSWORD`: used when `--password` is not given
+- `RPROXY_KEY`: used instead of the saved key
+
+Settings are in `~/.config/rproxy-app/config.json`, or under `$XDG_CONFIG_HOME`. The file holds the key; do not print or commit it.
+
+## 5. Password protection
+
+```bash
+RPROXY_PASSWORD='<password>' npx --yes rproxy-app 3000 --user guest > rproxy.log 2>&1 &
+```
+
+Browsers show a sign-in prompt (HTTP Basic). From code:
+
+```bash
+curl -u 'guest:<password>' https://k7m2x9qahd.rproxy.app/
+```
+
+- Ten wrong attempts from one network block it for up to 5 minutes (429).
+- Most webhook senders cannot sign in and will get 401. For webhooks, publish without a password and check the sender's signature in the app.
+- If the app needs its own `Authorization` header, such as a bearer token, it cannot share a request with the Basic password. Publish without a password, or first sign in with Basic and send back the cookie you receive.
+
+## 6. The address, names and accounts
+
+Without an account, the address is assigned to the computer and is the same each time. A second or third tunnel open at the same time gets its own address. Once a key is saved, the assigned address belongs to the account instead, so it is a different one.
+
+To choose the name, the user needs a free account. Only the user can do the first two steps, because they need a browser and their GitHub or Google sign-in:
+
+1. Sign in at https://account.rproxy.app with GitHub or Google. The first sign-in creates the account.
+2. Create a key there. It is shown once. Creating a new key makes the old one invalid.
+3. Run `npx --yes rproxy-app login` in their own terminal, once per computer, and paste the key.
+
+Then:
+
+```bash
+npx --yes rproxy-app 3000 --name myapp    # https://myapp.rproxy.app
+```
+
+- Names use a-z, 0-9 and dashes, up to 63 characters. Some are reserved, such as `www`, `api` and `admin`.
+- A name is reserved for the account the first time it is used. An account can hold 5.
+- The help text of version 0.2.0 says names are for "paid members". That is out of date; a free account is enough.
+
+On https://account.rproxy.app the user can also manage their ports. There is no public API for this, so ask the user to do it:
+
+- see open ports and reserved names
+- switch a port off and on; visitors get 404 while it is off
+- set or remove a password; it replaces the one in the command, and the running command does not need a restart
+- set an expiry: 1 hour, 8 hours, 1 day or 7 days
+- add a description
+- rename a port; the running command moves to the new name by itself, but the next start needs `--name` with the new name
+- delete a port, which closes it and gives up its name
+- watch recent requests: time, method, path, status, duration and visitor IP. The last 200 per port are kept for up to 7 days. Query strings, headers and bodies are never recorded. Tunnels without an account have no log.
+
+## 7. Limits
+
+Free, with or without an account:
+
+- 3 tunnels open at once
+- 20,000 requests and 1 GB of data a month, in and out together, reset on the 1st (UTC)
+- There are no extra charges. At the limit the tunnel closes until the reset.
+- Usage is counted per account, or per computer and IP address without one.
+
+Technical:
+
+- HTTP, HTTPS and WebSocket only
+- One upload can be at most 100 MB. Downloads have no such limit.
+- Streaming responses work. 100 HTTP requests can run at once per tunnel; others wait.
+
+## 8. What visitors and the app see
+
+- Someone who opens a free address in a browser first sees a warning page and presses "Visit site". It comes back after 7 days. API calls, webhooks and WebSockets do not see it.
+- Browser automation (Playwright, Puppeteer, Selenium) does see it. Send the header `rproxy-skip-browser-warning` with any value, or press the button.
+- The app gets the public address in `Host` and `X-Forwarded-Host`, `https` in `X-Forwarded-Proto`, and the visitor's IP in `X-Forwarded-For` and `X-Real-IP`.
+- Redirects to the app's own local address are changed to the public address.
+
+From Node.js:
+
+```js
+import { openTunnel } from 'rproxy-app';
+
+const tunnel = await openTunnel({ port: 3000, username: 'guest', password: process.env.APP_PASSWORD });
+console.log(tunnel.url);
+tunnel.on('closed', (err) => console.log('closed', err?.code));
+tunnel.close();
+```
+
+Other options: `host` (`localhost`), `protocol` (`http` or `https`), `name`, `key`, `hostHeader` (`preserve` or `target`) and `device`. From code the address changes with every process, unless you pass the same `device` each time: a secret random value of 16 to 64 letters, digits, `-` or `_`. The saved key and the environment variables are not read; pass `key` yourself. Refusals throw a `TunnelError` with a `code`, such as `members_only` or `quota_exceeded`.
+
+## 9. Troubleshooting
+
+Messages from the command:
+
+- `Cannot connect to http://localhost:3000 ... Is your app running?`: start the app or correct the port. The tunnel itself is fine.
+- `Not a port or address`: use a port, `host:port` or `https://host:port`.
+- `--user needs --password`: add a password.
+- `Choosing a name needs a free account` or `The membership key is not valid`: section 6.
+- `This name is taken` or `This name cannot be used`: choose another name.
+- `You already have a tunnel open with this name` or `You have too many tunnels open at once`: stop the old one (section 3).
+- `You have reserved as many names as your membership allows`: use one of the names from `account`, or ask the user to delete one on their account page.
+- `You have used up the free plan for this month`: it resets on the 1st. Tell the user; do not try to get around it.
+- `Cannot reach tunnel.rproxy.app`: outgoing HTTPS and WebSocket connections to that host must be allowed. In a sandbox, ask the user to allow it.
+
+Answers at the public address:
+
+- 401: a password is needed (section 5).
+- 403 "Monthly limit reached": the free plan is used up.
+- 404 "Nothing is published here": the command is not running, or the address is wrong.
+- 404 "This address is switched off": the owner switched it off or it expired on the account page.
+- 429 "Too many wrong attempts": wait a few minutes.
+- 502 "The app is not responding": the tunnel is open, but the local app does not answer.
+- "This host is not allowed" (Vite) or "Invalid Host header": start again with `--host-header target`.
+- Any other status normally comes from the app itself.
+
+## 10. Run RProxy on your own server
+
+Choose this when the user has a domain, a public static IP address, a router where ports can be forwarded, and a machine that is always on with Node.js 22 or newer. It publishes any `IP:port` on their network under their own domain, without the limits and warning page above.
+
+Setup changes DNS and the router, so go through it with the user:
+
+1. DNS: add a wildcard A record, such as `*.dev`, that points to the static IP.
+2. Router: forward TCP ports 80 and 443 to the server. Never forward 7080 (management) or 8088.
+3. Install and start:
+
+```bash
+git clone https://github.com/erdemsarigh/rproxy
+cd rproxy
+npm ci --omit=dev
+node bin/rproxy.js init     # asks for the domain, the mode and an admin password
+node bin/rproxy.js serve
+```
+
+Modes: `caddy` runs behind a Caddy server that already uses port 443 (`node bin/rproxy.js caddy` prints what to add to the Caddyfile). `standalone` listens on 443 itself and needs a Cloudflare API token for its certificate.
+
+The commands below use `rproxy`; without `npm link`, write `node bin/rproxy.js` instead. To manage the server from another computer on the network, run `rproxy login http://<server-ip>:7080` once.
+
+```bash
+rproxy expose 192.168.1.20:3000 --name demo      # https://demo.dev.example.com
+rproxy expose 3000 -n client -u guest -p '<password>' -e 8h
+rproxy expose https://192.168.1.5:8443 -n nas --insecure
+rproxy list --json
+rproxy logs demo --json
+rproxy update demo --expires 2h
+rproxy disable demo
+rproxy enable demo
+rproxy remove demo
+```
+
+- `expose` and `update` options: `--name`, `--user`, `--password`, `--expires` (`30m`, `2h`, `7d`), `--description`, `--host-header target`, `--insecure`. `update` also takes `--target`, `--no-password`, `--no-expires` and `--secure`.
+- `expose` returns at once and the app stays published until it is removed, disabled or expires. This differs from the hosted command.
+- `expose`, `list`, `logs` and `status` accept `--json`.
+- An app on another machine must listen on `0.0.0.0`, not only on `localhost`.
+- The web panel is at `http://<server-ip>:7080`, and the same port has a JSON API with bearer tokens. The README describes it.
+
+## Links
+
+- [Website](https://rproxy.app)
+- [Account page](https://account.rproxy.app): names, key, ports and request log
+- [npm package rproxy-app](https://www.npmjs.com/package/rproxy-app): the hosted command
+- [Source code and self-hosting guide](https://github.com/erdemsarigh/rproxy)
+- [Report a problem](https://github.com/erdemsarigh/rproxy/issues)

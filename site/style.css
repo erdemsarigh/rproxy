@@ -51,6 +51,7 @@ input::placeholder { color: #5f777b; opacity: 1; }
 .command button { flex: none; min-width: 108px; min-height: 52px; padding: 0 18px; border: 0; background: var(--cable); color: #10282c; font: 700 16px Schibsted, system-ui, sans-serif; cursor: pointer; }
 .command button:hover { background: #ffdf74; }
 #note { margin-top: 10px; min-height: 1.5em; font-size: 14px; color: #466065; }
+.agents { margin-top: 4px; font-size: 14px; color: #466065; }
 
 .cables { grid-column: 1 / -1; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; height: clamp(200px, 22vw, 290px); font: 500 clamp(13px, 1.35vw, 18px)/1 var(--mono); }
 .cables ul { display: grid; grid-template-rows: repeat(3, 1fr); align-items: center; }

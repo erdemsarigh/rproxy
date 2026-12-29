@@ -31,6 +31,8 @@ npx rproxy-app 3000 --user guest --password secret123
 
 The address is assigned to your computer and stays the same each time. The free plan allows 3 tunnels at once, 20,000 requests and 1 GB of data a month, and shows browser visitors a warning page first. To choose the name, sign up for free with GitHub or Google at [account.rproxy.app](https://account.rproxy.app). All options are on the [npm page](https://www.npmjs.com/package/rproxy-app).
 
+**Using an AI agent?** Give it [llm.txt](llm.txt), also at [rproxy.app/llm.txt](https://rproxy.app/llm.txt). It explains how to publish a local port, with every option, limit and error.
+
 ## Features
 
 **Publishing**
@@ -352,6 +354,7 @@ npm test
 | `src/cli.js` | Command line |
 | `public/` | Web panel |
 | `site/` | Landing page for [rproxy.app](https://rproxy.app) |
+| `llm.txt` | Instructions for AI agents, the same file as `site/llm.txt` |
 | `test/` | Tests |
 
 Report bugs and suggest features in [Issues](https://github.com/erdemsarigh/rproxy/issues).
