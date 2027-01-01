@@ -1,5 +1,9 @@
 # RProxy
 
+[![Tests](https://github.com/erdemsarigh/rproxy/actions/workflows/test.yml/badge.svg)](https://github.com/erdemsarigh/rproxy/actions/workflows/test.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Node.js 22 or newer](https://img.shields.io/badge/node-%3E%3D22-blue)](#requirements)
+
 RProxy is a self-hosted reverse proxy that publishes any `IP:port` on your local network as an HTTPS subdomain of your own domain. You manage it from a web panel or the command line.
 
 ```
@@ -12,15 +16,26 @@ You set up one wildcard DNS record and one port forwarding rule. After that, pub
 $ rproxy expose 192.168.1.20:3000 --name demo
 ```
 
-![The RProxy web panel, with a form to publish a target and a list of published apps](site/panel.png)
+![Publishing one app from the command line and another from the web panel](docs/demo.gif)
 
 **No server of your own?** Use the [hosted service](#hosted-service-rproxyapp) at [rproxy.app](https://rproxy.app): `npx rproxy-app 3000`
 
-**Contents:** [Hosted service](#hosted-service-rproxyapp) · [Features](#features) · [Requirements](#requirements) · [Choose a mode](#choose-a-mode) · [Installation](#installation) · [Usage](#usage) · [CLI reference](#cli-reference) · [HTTP API](#http-api) · [Configuration](#configuration) · [Security](#security) · [Limitations](#limitations) · [Troubleshooting](#troubleshooting) · [Development](#development)
+**Contents:** [Is it for you?](#is-it-for-you) · [Hosted service](#hosted-service-rproxyapp) · [Features](#features) · [Requirements](#requirements) · [Choose a mode](#choose-a-mode) · [Installation](#installation) · [Usage](#usage) · [CLI reference](#cli-reference) · [HTTP API](#http-api) · [Configuration](#configuration) · [Security](#security) · [Limitations](#limitations) · [Troubleshooting](#troubleshooting) · [Development](#development)
+
+## Is it for you?
+
+RProxy fits if you have a public IP address and a domain, and you often publish and close apps that run on different machines at home or in the office. Something else fits better if:
+
+| Your situation | Use instead |
+|---|---|
+| You have no public IP address, or you cannot forward ports (CGNAT) | [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/), or [frp](https://github.com/fatedier/frp) or [Pangolin](https://github.com/fosrl/pangolin) with a small VPS |
+| You need raw TCP or UDP | [frp](https://github.com/fatedier/frp) |
+| You have a few sites that rarely change | [Caddy](https://caddyserver.com) on its own |
+| You want to share one local port for a while, with nothing to set up | The [hosted service](#hosted-service-rproxyapp) below |
 
 ## Hosted service (rproxy.app)
 
-[rproxy.app](https://rproxy.app) gives a port on your computer a public HTTPS address, with no server, domain or account of your own. It is a separate service, and the rest of this README is about the self-hosted version.
+[rproxy.app](https://rproxy.app) gives a port on your computer a public HTTPS address, with no server, domain or account of your own. It is a separate service whose server code is not in this repository. The rest of this README is about the self-hosted version.
 
 ```bash
 npx rproxy-app 3000
@@ -65,7 +80,7 @@ The address is assigned to your computer and stays the same each time. The free 
 
 ## Requirements
 
-- Node.js 22 or newer
+- Node.js 22 or newer, or Docker on Linux
 - A public static IPv4 address, and a router where you can forward ports
 - A domain with a wildcard DNS record. `standalone` mode needs the domain's DNS to be on Cloudflare.
 
@@ -123,6 +138,18 @@ sudo systemctl enable --now rproxy
 ```
 
 Node.js must be installed system-wide, because the service cannot read a version installed in a home directory.
+
+With Docker on Linux:
+
+```bash
+git clone https://github.com/erdemsarigh/rproxy
+cd rproxy
+docker compose run --rm rproxy init
+docker compose up -d
+docker compose exec rproxy rproxy expose 192.168.1.20:3000 --name demo
+```
+
+The container uses the host's network, so the ports are the same as without Docker. Keep it that way: on a Docker bridge network, internet visitors can look like local ones to the panel.
 
 On Windows or macOS, or just to try it:
 
@@ -356,8 +383,11 @@ npm test
 | `site/` | Landing page for [rproxy.app](https://rproxy.app) |
 | `llm.txt` | Instructions for AI agents, the same file as `site/llm.txt` |
 | `test/` | Tests |
+| `Dockerfile`, `compose.yaml` | Docker setup |
 
-Report bugs and suggest features in [Issues](https://github.com/erdemsarigh/rproxy/issues).
+Report bugs and suggest features in [Issues](https://github.com/erdemsarigh/rproxy/issues). To send a change, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+If RProxy is useful to you, a star helps other people find it.
 
 ## License
 

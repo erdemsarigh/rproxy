@@ -1,0 +1,26 @@
+name: Bug report
+description: Something does not work as the README says
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the command or panel action, and the full error message. Remove passwords, tokens and your real domain.
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Mode
+      options: [caddy, standalone, not sure]
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Operating system and Node.js version
+      placeholder: Debian 13, Node 22.24
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Output of "rproxy status"
+      render: text
