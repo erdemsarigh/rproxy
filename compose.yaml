@@ -1,0 +1,17 @@
+services:
+  rproxy:
+    build: .
+    image: rproxy
+    init: true
+    restart: unless-stopped
+    # Keep host networking. On a Docker bridge, internet visitors can appear to come from a
+    # private address, which would let them reach the panel and send a fake X-Forwarded-For.
+    network_mode: host
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - data:/data
+
+volumes:
+  data:
